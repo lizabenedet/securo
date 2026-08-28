@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { formatAccountMask, getAccountLabel, getAccountName } from '@/lib/account-utils'
+import { formatAccountMask, getAccountLabel, getAccountName, getAccountRowAmount } from '@/lib/account-utils'
 import { getConnectionName } from '@/lib/connection-utils'
 import { SYNC_FAILURE_MESSAGE_KEY, syncFailureAction, syncFailureCodeFromResponse } from '@/lib/sync-failure'
 import { Link, useNavigate } from 'react-router-dom'
@@ -383,7 +383,7 @@ export default function AccountsPage() {
               <div className="divide-y divide-muted">
                 {manualAccounts.map((acc) => {
                   const cfg = getAccountTypeConfig(acc.type)
-                  const bal = Number(acc.current_balance)
+                  const bal = getAccountRowAmount(acc)
                   const isCC = acc.type === 'credit_card'
                   const dueIn = isCC ? daysUntil(acc.next_due_date) : null
                   const dueText =
@@ -408,7 +408,7 @@ export default function AccountsPage() {
                         </div>
                       </Link>
                       <div className="shrink-0 text-end">
-                        <p className={`text-xs sm:text-sm font-semibold tabular-nums ${(acc.type === 'credit_card' ? bal > 0 : bal < 0) ? 'text-rose-500' : 'text-foreground'}`}>
+                        <p className={`text-xs sm:text-sm font-semibold tabular-nums ${bal < 0 ? 'text-rose-500' : 'text-foreground'}`}>
                           {mask(formatCurrency(bal, acc.currency, locale))}
                         </p>
                         {isCC && acc.available_credit != null ? (
@@ -590,7 +590,7 @@ export default function AccountsPage() {
                       <div className="divide-y divide-muted">
                         {connAccounts.map((acc) => {
                           const cfg = getAccountTypeConfig(acc.type)
-                          const bal = Number(acc.current_balance)
+                          const bal = getAccountRowAmount(acc)
                           const isCC = acc.type === 'credit_card'
                           const dueIn = isCC ? daysUntil(acc.next_due_date) : null
                           const dueText =
@@ -615,7 +615,7 @@ export default function AccountsPage() {
                                 </div>
                               </Link>
                               <div className="shrink-0 text-end">
-                                <p className={`text-xs sm:text-sm font-semibold tabular-nums ${(acc.type === 'credit_card' ? bal > 0 : bal < 0) ? 'text-rose-500' : 'text-foreground'}`}>
+                                <p className={`text-xs sm:text-sm font-semibold tabular-nums ${bal < 0 ? 'text-rose-500' : 'text-foreground'}`}>
                                   {mask(formatCurrency(bal, acc.currency, locale))}
                                 </p>
                                 {isCC && acc.available_credit != null ? (
