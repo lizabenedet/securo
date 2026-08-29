@@ -1384,65 +1384,16 @@ async def get_income_expenses_report(
         if cat_trend_map[key]["total"] <= 0:
             cat_trend_map.pop(key)
 
-    # Add the forecast rows read above to the composition and the category
-    # trend. Composition covers whole months, so it keeps every row of that
-    # read, including the ones before the summary's own start.
-    cat_cache: dict[str, dict] = {}
-    for entry in forecast_entries:
-        period_label = _format_date_label(entry.date, interval)
-        if entry.parts:
-            tx_amount = entry.amount * entry.fraction
-            parts = [
-                (part_category_id, part_category, tx_amount * float(ratio))
-                for part_category_id, part_category, ratio in entry.parts
-            ]
-            # A part carries its own category, loaded with the row.
-            lookup_category = False
-        else:
-            parts = [(entry.category_id, None, entry.amount * entry.fraction)]
-            lookup_category = True
-        for part_category_id, part_category, forecast_amount in parts:
-            cat_id_str = str(part_category_id) if part_category_id else "uncategorized"
-            if cat_id_str != "uncategorized" and cat_id_str not in cat_cache:
-                if lookup_category:
-                    cat_row = await session.execute(
-                        select(Category.name, Category.color)
-                        .where(Category.id == part_category_id)
-                    )
-                    row = cat_row.one_or_none()
-                    cat_cache[cat_id_str] = {
-                        "label": row[0] if row else "Uncategorized",
-                        "color": row[1] if row else "#6B7280",
-                    }
-                else:
-                    cat_cache[cat_id_str] = {
-                        "label": part_category.name if part_category else "Uncategorized",
-                        "color": part_category.color if part_category else "#6B7280",
-                    }
-            info = cat_cache.get(cat_id_str, {"label": "Uncategorized", "color": "#6B7280"})
-
-            comp_key = (cat_id_str, entry.group)
-            if comp_key in comp_map:
-                comp_map[comp_key]["value"] += forecast_amount
-            else:
-                comp_map[comp_key] = {
-                    "label": info["label"],
-                    "color": info["color"],
-                    "value": forecast_amount,
-                }
-
-            if comp_key not in cat_trend_map:
-                cat_trend_map[comp_key] = {
-                    "label": info["label"],
-                    "color": info["color"],
-                    "total": 0.0,
-                    "periods": {},
-                }
-            cat_trend_map[comp_key]["total"] += forecast_amount
-            cat_trend_map[comp_key]["periods"][period_label] = (
-                cat_trend_map[comp_key]["periods"].get(period_label, 0.0)
-                + forecast_amount
-            )
+    # Projections are deliberately NOT layered into `composition` or
+    # `category_trend`. This report answers "what already happened": its window
+    # ends at `today` and it exposes no `forecast_start_date`. Folding a
+    # recurring rule's expected amount into a category made the Money Map's
+    # Sankey and the composition donut read as actuals while the summary's
+    # `projectedIncome` / `projectedExpenses` breakdowns kept the same money
+    # separate — the same figure told two ways on one screen, with nothing
+    # saying which was which. Forward-looking reading belongs to the cash flow
+    # report, which is built for it. The projected* breakdowns above still
+    # carry the forecast, so no information is lost here.
 
     # Build final composition list from map
     composition: list[ReportCompositionItem] = []
