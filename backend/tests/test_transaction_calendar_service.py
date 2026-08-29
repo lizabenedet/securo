@@ -1366,3 +1366,114 @@ async def test_transaction_calendar_projected_split_with_all_lines_ignored_is_no
     assert july_10.has_transfer is False
     assert july_10.projected_expense == 0.0
     assert july_10.projected_income == 0.0
+
+
+@pytest.mark.asyncio
+async def test_transaction_calendar_elapsed_projection_is_listed_but_not_counted(
+    session: AsyncSession, test_user, test_workspace
+):
+    """A recurring occurrence whose day has passed is not returned at all.
+
+    The rule expected 8000 on the 12th and 8061 actually arrived. Listing both
+    made the day read 16061 and put a duplicate beside the real row. The day
+    already holds the record of what posted, so the expectation is dropped.
+    """
+    account = Account(
+        id=uuid.uuid4(),
+        user_id=test_user.id,
+        workspace_id=test_workspace.id,
+        name="Checking",
+        type="checking",
+        balance=Decimal("0"),
+        currency="BRL",
+    )
+    session.add(account)
+    await session.flush()
+    session.add_all([
+        Transaction(
+            id=uuid.uuid4(),
+            user_id=test_user.id,
+            workspace_id=test_workspace.id,
+            account_id=account.id,
+            description="Salary",
+            amount=Decimal("8061"),
+            currency="BRL",
+            date=date(2026, 7, 12),
+            type="credit",
+            source="sync",
+        ),
+        RecurringTransaction(
+            id=uuid.uuid4(),
+            user_id=test_user.id,
+            workspace_id=test_workspace.id,
+            account_id=account.id,
+            description="Bonus",
+            amount=Decimal("8000"),
+            currency="BRL",
+            type="credit",
+            frequency="yearly",
+            start_date=date(2026, 7, 12),
+            next_occurrence=date(2026, 7, 12),
+        ),
+    ])
+    await session.commit()
+
+    calendar = await get_transaction_calendar(
+        session, test_workspace.id, test_user.id, month=date(2026, 7, 1),
+        today=date(2026, 7, 20),
+    )
+    day = next(d for d in calendar.days if d.date == date(2026, 7, 12))
+
+    # Only the money that actually arrived.
+    assert day.income == 8061.0
+    assert day.projected_income == 0.0
+    assert day.projected_count == 0
+    assert day.ending_balance == 8061.0
+
+    # And only the row that actually happened.
+    assert [i.kind for i in day.items] == ["actual"]
+    assert day.items[0].description == "Salary"
+
+
+@pytest.mark.asyncio
+async def test_transaction_calendar_future_projection_still_counts(
+    session: AsyncSession, test_user, test_workspace
+):
+    """The same rule, dated ahead of today, keeps counting exactly as before."""
+    account = Account(
+        id=uuid.uuid4(),
+        user_id=test_user.id,
+        workspace_id=test_workspace.id,
+        name="Checking",
+        type="checking",
+        balance=Decimal("0"),
+        currency="BRL",
+    )
+    session.add(account)
+    await session.flush()
+    session.add(
+        RecurringTransaction(
+            id=uuid.uuid4(),
+            user_id=test_user.id,
+            workspace_id=test_workspace.id,
+            account_id=account.id,
+            description="Bonus",
+            amount=Decimal("8000"),
+            currency="BRL",
+            type="credit",
+            frequency="yearly",
+            start_date=date(2026, 7, 12),
+            next_occurrence=date(2026, 7, 12),
+        )
+    )
+    await session.commit()
+
+    calendar = await get_transaction_calendar(
+        session, test_workspace.id, test_user.id, month=date(2026, 7, 1),
+        today=date(2026, 7, 1),
+    )
+    day = next(d for d in calendar.days if d.date == date(2026, 7, 12))
+
+    assert day.projected_income == 8000.0
+    assert day.projected_count == 1
+    assert day.items[0].description == "Bonus"
