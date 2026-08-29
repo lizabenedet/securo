@@ -65,6 +65,7 @@ import type {
   IssuerTaxId,
   InvoiceSettings,
   InvoiceSummary,
+  RecurringSuggestion,
   RecurringTransaction,
   RecurringPriceChange,
   RecurringPriceChangeHistory,
