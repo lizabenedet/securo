@@ -11,6 +11,7 @@ from app.models.institution import Institution
 from app.models.account import Account
 from app.models.account_card import AccountCard
 from app.models.account_reserved_balance import AccountReservedBalance
+from app.models.card import Card
 from app.models.transaction import Transaction
 from app.models.rule import Rule
 from app.models.workspace_plugin import WorkspacePlugin
@@ -87,6 +88,7 @@ __all__ = [
     "Account",
     "AccountCard",
     "AccountReservedBalance",
+    "Card",
     "Transaction",
     "Rule",
     "WorkspacePlugin",

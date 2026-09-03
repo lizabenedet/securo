@@ -12,6 +12,7 @@ from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from app.api.accounts import router as accounts_router
 from app.api.budgets import router as budgets_router
 from app.api.backups import router as backups_router
+from app.api.cards import router as cards_router
 from app.api.goals import router as goals_router
 from app.api.groups import router as groups_router
 from app.api.categories import router as categories_router
@@ -374,6 +375,7 @@ app.include_router(mortgage_payments_router)
 app.include_router(import_router)
 app.include_router(import_logs_router)
 app.include_router(accounts_router)
+app.include_router(cards_router)
 app.include_router(connections_router)
 app.include_router(recurring_router)
 app.include_router(forecast_router)

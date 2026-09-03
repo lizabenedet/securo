@@ -10,9 +10,11 @@ from sqlalchemy import (
     case,
     delete,
     exists,
+    false,
     func,
     literal,
     literal_column,
+    not_,
     or_,
     select,
     tuple_,
@@ -444,6 +446,7 @@ async def get_transactions(
     include_running_balance: bool = False,
     primary_currency: Optional[str] = None,
     workspace_only: bool = False,
+    card_id: Optional[uuid.UUID] = None,
 ) -> tuple[list[Transaction], int, Optional[dict]]:
     """List transactions for a workspace.
 
@@ -637,6 +640,17 @@ async def get_transactions(
         base_query = base_query.where(or_(*cat_clauses))
     if payee_id:
         base_query = base_query.where(Transaction.payee_id == payee_id)
+    if card_id is not None:
+        # Local import: card_service reaches into the report helpers, which
+        # this module is itself pulled into.
+        from app.services.card_service import resolve_card_filter
+
+        card_predicate = await resolve_card_filter(session, workspace_id, card_id)
+        # An unknown card matches nothing. Dropping the filter instead would
+        # answer a question about one card with every card's charges.
+        base_query = base_query.where(
+            card_predicate if card_predicate is not None else false()
+        )
     if uncategorized and shared_as_uncategorized:
         # The reports' view of uncategorized: this workspace's rows without
         # a category, plus the viewer's shares of expenses from other
