@@ -10,7 +10,6 @@ import { invalidateFinancialQueries } from '@/lib/invalidate-queries'
 import { toast } from 'sonner'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
-import { ProjectedTransactionBadge } from '@/components/projected-transaction-badge'
 import { PaybackBadge } from '@/components/payback-badge'
 import {
   Select,
@@ -48,7 +47,7 @@ import { PageRefreshButton } from '@/components/page-refresh-button'
 import { BudgetSpendingProgress } from '@/components/budget-spending-progress'
 import { CategoryIcon } from '@/components/category-icon'
 import { CategorySplitBadge, TransactionCategoryIcon } from '@/components/category-lines-display'
-import { isSplitByCategory, projectedSplitSource } from '@/lib/category-lines'
+import { isSplitByCategory } from '@/lib/category-lines'
 import { AccountIcon } from '@/components/account-icon'
 import { TransactionDrillDown, type DrillDownFilter } from '@/components/transaction-drill-down'
 import { TransactionDialog, type SaveAction, type TransactionSavePayload } from '@/components/transaction-dialog'
@@ -410,12 +409,6 @@ export default function DashboardPage() {
     return map
   }, [allGroups])
 
-  const { data: projectedTxs, isLoading: projectedTxLoading } = useQuery({
-    queryKey: ['dashboard', 'projected-transactions', selectedMonth],
-    queryFn: () => dashboard.projectedTransactions({ month: monthParam }),
-    enabled: shows('transactions'),
-  })
-
   const { data: budgetComparison } = useQuery({
     queryKey: ['budgets', 'comparison', selectedMonth],
     queryFn: () => budgets.comparison(monthParam),
@@ -757,10 +750,10 @@ export default function DashboardPage() {
       .map(s => {
         const budget = s.category_id ? budgetMap.get(s.category_id) : undefined
         // The category widget must show the same spend set as its drill-down:
-        // settled transactions plus pending/future rows and recurring
-        // projections. The API keeps `total` as settled-only for callers that
-        // need the actual/forecast split, while `projected_total` is the
-        // user-visible all-in amount.
+        // transactions that already happened plus the pending and future ones,
+        // and the card parcels no bill has charged yet. Recurring rules are not
+        // in either side any more. `projected_total` is that all-in amount;
+        // `total` is the same set minus what is still to come.
         const actual = s.projected_total
         const prevAmount = budget ? Number(budget.projected_prev_month_amount) : 0
         let momPct: number | null = null
@@ -799,7 +792,6 @@ export default function DashboardPage() {
     categoryName: string | null
     categoryColor: string | null
     accountId: string | null
-    isProjected: boolean
     attachmentCount: number
     isShared: boolean
     parentTotal: number | null
@@ -859,7 +851,6 @@ export default function DashboardPage() {
         categoryName: tx.category?.name ?? null,
         categoryColor: tx.category?.color ?? null,
         accountId: tx.account_id ?? null,
-        isProjected: false,
         attachmentCount: tx.attachment_count ?? 0,
         isShared,
         parentTotal: isShared ? Number(tx.amount) : null,
@@ -876,45 +867,13 @@ export default function DashboardPage() {
         txRef: tx,
       })
     }
-    for (const pt of projectedTxs ?? []) {
-      // A split template's occurrence shows its parts like a split row.
-      const projectedSplit = projectedSplitSource(pt) as Transaction | null
-      rows.push({
-        key: `proj-${pt.recurring_id}-${pt.date}`,
-        description: pt.description,
-        date: pt.reporting_date ?? pt.date,
-        type: pt.type,
-        amount: pt.amount,
-        amountPrimary: pt.amount_primary ?? null,
-        currency: pt.currency,
-        categoryIcon: pt.category_icon,
-        categoryName: pt.category_name,
-        categoryColor: pt.category_color ?? null,
-        accountId: pt.account_id,
-        isProjected: true,
-        attachmentCount: 0,
-        isShared: false,
-        parentTotal: null,
-        ownerShare: null,
-        groupId: null,
-        parentOwnerName: null,
-        groupName: null,
-        isIgnored: false,
-        installmentNumber: null,
-        totalInstallments: null,
-        showPendingBadge: false,
-        splitSource: projectedSplit,
-        settled_by: undefined,
-        txRef: null,
-      })
-    }
     rows.sort((a, b) => txSortDesc ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date))
     return rows
-  }, [currentMonthTxs, projectedTxs, txSortDesc, groupNameById])
+  }, [currentMonthTxs, txSortDesc, groupNameById])
 
   const txTotalPages = Math.ceil(allDisplayRows.length / txPerPage)
   const pagedRows = allDisplayRows.slice((txPage - 1) * txPerPage, txPage * txPerPage)
-  const txListLoading = currentTxLoading || projectedTxLoading
+  const txListLoading = currentTxLoading
 
   // Savings rate display
   const savingsRateColor = income === 0 && expenses > 0
@@ -1703,10 +1662,8 @@ export default function DashboardPage() {
                     {pagedRows.map((row) => (
                       <div
                         key={row.key}
-                        className={`flex items-center gap-3 ps-3 pe-3 py-3 border-b border-border last:border-0 bg-card ${row.isProjected ? '' : 'cursor-pointer active:bg-muted/60'
-                          }`}
+                        className="flex items-center gap-3 ps-3 pe-3 py-3 border-b border-border last:border-0 bg-card cursor-pointer active:bg-muted/60"
                         onClick={() => {
-                          if (row.isProjected) return
                           if (row.isShared) {
                             if (row.groupId) navigate(`/groups/${row.groupId}`)
                             return
@@ -1735,9 +1692,6 @@ export default function DashboardPage() {
                               </span>
                             )}
                             <PaybackBadge tx={row} />
-                            {row.isProjected && (
-                              <ProjectedTransactionBadge />
-                            )}
                             {row.installmentNumber != null && row.totalInstallments != null && (
                               <span className="inline-flex items-center text-[9px] font-bold tabular-nums text-amber-700 dark:text-amber-400 bg-amber-100 dark:bg-amber-500/20 border border-amber-200 dark:border-amber-500/30 px-1 py-0.5 rounded-full shrink-0">
                                 {row.installmentNumber}/{row.totalInstallments}
@@ -1816,14 +1770,8 @@ export default function DashboardPage() {
                       {pagedRows.map((row) => (
                         <TableRow
                           key={row.key}
-                          className={`border-b border-border last:border-0 ${row.isProjected
-                            ? ''
-                            : row.isShared
-                              ? 'cursor-pointer hover:bg-muted'
-                              : 'cursor-pointer hover:bg-muted'
-                            }`}
+                          className="border-b border-border last:border-0 cursor-pointer hover:bg-muted"
                           onClick={() => {
-                            if (row.isProjected) return
                             if (row.isShared) {
                               // Shared rows belong to another user — open the
                               // group instead of the (locked) edit dialog.
@@ -1855,9 +1803,6 @@ export default function DashboardPage() {
                                     </span>
                                   )}
                                   <PaybackBadge tx={row} />
-                                  {row.isProjected && (
-                                    <ProjectedTransactionBadge />
-                                  )}
                                   {row.installmentNumber != null && row.totalInstallments != null && (
                                     <span className="inline-flex items-center text-[10px] font-bold tabular-nums text-amber-700 dark:text-amber-400 bg-amber-100 dark:bg-amber-500/20 border border-amber-200 dark:border-amber-500/30 px-1.5 py-0.5 rounded-full shrink-0">
                                       {row.installmentNumber}/{row.totalInstallments}

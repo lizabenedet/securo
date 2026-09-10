@@ -2,12 +2,11 @@ import { useEffect, useRef, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useDisplayLocale, useDateLocale } from '@/hooks/use-display-locale'
 import { useQuery } from '@tanstack/react-query'
-import { transactions as transactionsApi, dashboard, admin } from '@/lib/api'
+import { transactions as transactionsApi, admin } from '@/lib/api'
 import { AlertTriangle, ChevronRight, Clock, Info, Paperclip, X } from 'lucide-react'
 import { CategoryIcon } from '@/components/category-icon'
 import { TransactionCategoryIcon } from '@/components/category-lines-display'
 import { isSplitByCategory } from '@/lib/category-lines'
-import { ProjectedTransactionBadge } from '@/components/projected-transaction-badge'
 import { ReportingDateBadge } from '@/components/reporting-date-badge'
 import { listDate } from '@/lib/list-date'
 import { sumDrillDownTotals } from '@/lib/drill-down-totals'
@@ -66,7 +65,7 @@ type DisplayItem = {
   isProjected: boolean
   isPending: boolean
   attachmentCount: number
-  transaction: Transaction | null
+  transaction: Transaction
   /** Full amount of a split row when only one of its parts is listed. */
   partOf: number | null
 }
@@ -154,25 +153,21 @@ export function TransactionDrillDown({
     enabled: !!filter && !noAccounts,
   })
 
-  // Derive month param from filter.from for projected transactions
-  const monthParam = filter?.from ? filter.from.slice(0, 7) + '-01' : undefined
-
-  const { data: projectedTxs, isLoading: projectionsLoading, isError: projectionsError, refetch: refetchProjections } = useQuery({
-    queryKey: ['dashboard', 'projected-transactions', monthParam],
-    queryFn: () => dashboard.projectedTransactions({ month: monthParam }),
-    enabled: !!filter && !!monthParam && !noAccounts && !filter.realizedOnly,
-  })
-
   const { data: accountingModeData } = useQuery({
     queryKey: ['admin', 'accounting-mode'],
     queryFn: () => admin.accountingMode(),
     staleTime: 5 * 60 * 1000,
   })
   const isAccrual = accountingModeData?.mode === 'accrual'
-  const loading = !noAccounts && (isLoading || projectionsLoading)
-  const loadError = !noAccounts && (isError || projectionsError)
+  const loading = !noAccounts && isLoading
+  const loadError = !noAccounts && isError
 
-  // Merge real + projected transactions, filtering projected by drill-down criteria
+  // Real transactions only. Recurring rules are never listed here: this
+  // dialog explains a number the user is reading about the month behind them,
+  // and a row for something that has not happened does not explain it — a
+  // "projected" tag included. `isProjected` survives as an always-false flag
+  // so upstream's footer arithmetic keeps working untouched; the projected
+  // line it can draw simply never has anything to draw.
   const displayItems = useMemo((): DisplayItem[] => {
     const items: DisplayItem[] = []
     if (noAccounts) return items
@@ -256,96 +251,9 @@ export function TransactionDrillDown({
       })
     }
 
-    // A disabled query can still hand back what the dashboard cached.
-    for (const pt of filter?.realizedOnly ? [] : projectedTxs ?? []) {
-      // Filter projected txs by drill-down criteria
-      if (filter?.account_id && pt.account_id !== filter.account_id) continue
-      if (filter?.account_ids && (!pt.account_id || !filter.account_ids.includes(pt.account_id))) continue
-      if (filter?.type && pt.type !== filter.type) continue
-      // A split template counts in a category through its part there.
-      const parts = pt.has_category_lines ? pt.category_lines ?? [] : []
-      // Every part ignored: the template counts nowhere, so it lists nowhere.
-      if (pt.has_category_lines && !parts.length) continue
-      const matchedParts = filter?.category_id
-        ? parts.filter((part) => part.category_id === filter.category_id)
-        : []
-      if (filter?.category_id && !matchedParts.length && String(pt.category_id) !== filter.category_id) continue
-      if (filter?.category_ids && !parts.some((part) => filter.category_ids!.includes(part.category_id)) && !filter.category_ids.includes(String(pt.category_id))) continue
-      if (filter?.uncategorized && (pt.category_id != null || parts.length)) continue
-      const ptDate = pt.reporting_date ?? pt.date
-      if (filter?.from && ptDate < filter.from) continue
-      if (filter?.to && ptDate > filter.to) continue
-      if (!filter?.category_id && parts.length) {
-        // Income and expense views count only the parts that are income or
-        // expense, as the projected totals do.
-        const counted = parts.filter((part) => !part.treat_as_transfer)
-        const share = counted.reduce((sum, part) => sum + part.amount, 0)
-        if (!share) continue
-        const ratio = pt.amount ? share / Math.abs(pt.amount) : 0
-        items.push({
-          key: `proj-${pt.recurring_id}-${pt.date}`,
-          description: pt.description,
-          date: ptDate,
-          type: pt.type,
-          amount: share,
-          amountPrimary: pt.amount_primary != null ? pt.amount_primary * ratio : null,
-          currency: pt.currency,
-          categoryIcon: null,
-          categoryName: null,
-          categoryColor: null,
-          isProjected: true,
-          isPending: false,
-          attachmentCount: 0,
-          partOf: share !== Math.abs(pt.amount) ? Math.abs(pt.amount) : null,
-          transaction: null,
-        })
-        continue
-      }
-      if (matchedParts.length) {
-        const share = matchedParts.reduce((sum, part) => sum + part.amount, 0)
-        const ratio = pt.amount ? share / Math.abs(pt.amount) : 0
-        items.push({
-          key: `proj-${pt.recurring_id}-${pt.date}`,
-          description: pt.description,
-          date: ptDate,
-          type: pt.type,
-          amount: share,
-          amountPrimary: pt.amount_primary != null ? pt.amount_primary * ratio : null,
-          currency: pt.currency,
-          categoryIcon: matchedParts[0].category_icon,
-          categoryName: matchedParts[0].category_name,
-          categoryColor: matchedParts[0].category_color,
-          isProjected: true,
-          isPending: false,
-          attachmentCount: 0,
-          partOf: Math.abs(pt.amount),
-          transaction: null,
-        })
-        continue
-      }
-
-      items.push({
-        key: `proj-${pt.recurring_id}-${pt.date}`,
-        description: pt.description,
-        date: ptDate,
-        type: pt.type,
-        amount: pt.amount,
-        amountPrimary: pt.amount_primary ?? null,
-        currency: pt.currency,
-        categoryIcon: pt.category_icon,
-        categoryName: pt.category_name,
-        categoryColor: pt.category_color ?? null,
-        isProjected: true,
-        isPending: false,
-        attachmentCount: 0,
-        partOf: null,
-        transaction: null,
-      })
-    }
-
     items.sort((a, b) => a.date.localeCompare(b.date))
     return items
-  }, [data, projectedTxs, filter, noAccounts, useViewerShare, user?.id])
+  }, [data, filter, noAccounts, useViewerShare, user?.id])
 
   const queue = useMemo(
     () => displayItems.flatMap((item) => (!item.isProjected && item.transaction ? [item.transaction] : [])),
@@ -455,7 +363,6 @@ export function TransactionDrillDown({
               <p className="text-sm text-destructive">{t('dashboard.drillDownError')}</p>
               <button type="button" className="text-sm text-primary hover:underline" onClick={() => {
                 void refetch()
-                if (monthParam && !noAccounts) void refetchProjections()
               }}>{t('common.retry')}</button>
             </div>
           ) : loading ? (
@@ -499,9 +406,6 @@ export function TransactionDrillDown({
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <p className="text-sm font-medium text-foreground truncate">{item.description}</p>
-                      {item.isProjected && (
-                        <ProjectedTransactionBadge />
-                      )}
                       {item.isPending && (
                         <Tooltip>
                           <TooltipTrigger asChild>
