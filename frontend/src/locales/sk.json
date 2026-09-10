@@ -1867,7 +1867,22 @@
     "summaryNet": "Čistý zostatok",
     "summaryTransfers": "Vynechané prevody: {{count}}",
     "summaryUnconverted": "Bez výmenného kurzu, vynechané: {{count}}",
-    "summaryFailed": "Súčty za mesiac sa nepodarilo načítať"
+    "summaryFailed": "Súčty za mesiac sa nepodarilo načítať",
+    "summaryTitle": "Súhrn",
+    "summaryIncoming": "Príjmy",
+    "summaryOutgoing": "Výdavky",
+    "summaryNet": "Čisté",
+    "summaryCount": "{{count}} platieb",
+    "summaryNote": "Každá platba je prepočítaná na zvolenú frekvenciu, aby sa dali sčítať sumy s rôznou periodicitou. Štvrťročná platba zobrazí tretinu svojej sumy, keď je obdobie mesačné.",
+    "suggestionsTitle": "Návrhy z vašej histórie",
+    "suggestionsCount": "{{count}} nájdených",
+    "suggestionsHelp": "Platby, ktoré prichádzajú v pravidelnom rytme, ale zatiaľ nemajú opakovanú platbu. Ich pridaním bude predpoveď peňažného toku ukazovať, kedy peniaze naozaj odchádzajú.",
+    "suggestionsSeen": "videné {{count}}×",
+    "suggestionsConfidence": "{{percent}} % pravidelnosť",
+    "suggestionsAccounts": "{{count}} účtov",
+    "suggestionsAdd": "Pridať",
+    "suggestionsDismiss": "Zamietnuť tento návrh",
+    "suggestionsMuteCategory": "Stlmiť kategóriu"
   },
   "rules": {
     "searchPlaceholder": "Hľadať pravidlá...",
