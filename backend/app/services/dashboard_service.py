@@ -23,7 +23,6 @@ from app.services._query_filters import (
     account_totals_aggregate_first,
     counts_as_user_pnl,
     line_amount,
-    line_amount_primary,
     line_category_id,
     line_primary_or_amount,
     user_pnl_parts,

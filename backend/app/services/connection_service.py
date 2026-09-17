@@ -2548,12 +2548,12 @@ async def _run_first_import(
             await _remember_linked_card(
                 session, account, txn_data.card_masked_number, known_linked_card_numbers
             )
-            # Pending↔posted twin (and the credit-card installment variant).
-            # When the same logical operation comes back under a new external
-            # id with a different status, fingerprint match prevents the
-            # second copy from landing.
+            # The same operation coming back under a new external id — a
+            # pending row that posted, an installment already charged, a
+            # bill payment the card feed reports twice. Fingerprint match
+            # prevents the second copy from landing.
             synced_dup = await _find_synced_duplicate(
-                session, account.id, txn_data, incoming_external_ids
+                session, account, txn_data, incoming_external_ids
             )
             if synced_dup:
                 settles = synced_dup.status == "pending" and txn_data.status == "posted"
@@ -2594,6 +2594,13 @@ async def _run_first_import(
                             apply_effective_date(
                                 synced_dup, account, bill_due_date=bill.due_date
                             )
+                elif _is_registered_bill_payment(synced_dup, txn_data):
+                    _merge_sync_metadata(
+                        synced_dup,
+                        txn_data,
+                        replace_external_id=synced_dup.source == "sync",
+                    )
+                    _relink_bill(synced_dup, txn_data, account, bills_by_external_id)
                 elif synced_dup.external_id != txn_data.external_id:
                     await _refresh_twin_payee(session, synced_dup, txn_data)
                     _merge_sync_metadata(
@@ -3565,10 +3572,55 @@ def _eb_same_entry_day(stored: Transaction, txn_data) -> bool:
     booked_on = booking_date(stored_raw)
     return booked_on is not None and booked_on == booking_date(incoming_raw)
 
+_CARD_PAYMENT_PROVIDER_CATEGORY = "credit card payment"
+
+
+def _is_card_payment_category(value: str | None) -> bool:
+    """True when the provider itself labelled the row a bill payment."""
+    return (value or "").strip().lower() == _CARD_PAYMENT_PROVIDER_CATEGORY
+
+
+def _provider_category_of(transaction: Transaction) -> Optional[str]:
+    """The provider's own category as stored on a synced row."""
+    raw = transaction.raw_data
+    if not isinstance(raw, dict):
+        return None
+    category = raw.get("category")
+    return category if isinstance(category, str) else None
+
+
+def _bill_external_id_of(transaction: Transaction) -> Optional[str]:
+    """The provider-side bill id stamped on a synced card row, if any."""
+    raw = transaction.raw_data
+    if not isinstance(raw, dict):
+        return None
+    metadata = raw.get("creditCardMetadata")
+    if not isinstance(metadata, dict):
+        return None
+    bill_id = metadata.get("billId")
+    return str(bill_id) if bill_id else None
+
+
+def _is_registered_bill_payment(existing: Transaction, txn_data) -> bool:
+    """Whether `txn_data` is the bill's own registered payment for `existing`.
+
+    Pluggy reports a card payment twice: the charge the card saw while the
+    bill was open, then, under a new id, the payment the bill registers
+    (provider category *Credit card payment*). When the second one arrives
+    for a row we already hold, it is the settled version of that row: the
+    row adopts its id, payload and bill link, and keeps everything the user
+    put on it (category, transfer pairing, notes).
+    """
+    return (
+        txn_data.status == "posted"
+        and _is_card_payment_category(txn_data.pluggy_category)
+        and not _is_card_payment_category(_provider_category_of(existing))
+    )
+
 
 async def _find_synced_duplicate(
     session: AsyncSession,
-    account_id: uuid.UUID,
+    account: Account,
     txn_data,
     incoming_external_ids: set[str],
     live_external_ids: Optional[set[str]] = None,
@@ -3580,7 +3632,7 @@ async def _find_synced_duplicate(
 
     The `(account_id, external_id)` lookup only catches the case where a
     provider keeps the same id while a row's `status` flips pending→posted.
-    It misses two patterns where the same logical operation comes back with
+    It misses four patterns where the same logical operation comes back with
     two different external ids:
 
     1. The provider re-emits the operation with a new id when its state
@@ -3590,6 +3642,13 @@ async def _find_synced_duplicate(
        still scheduled against the next bill. Two different external ids
        and two different bills, but the same installment fingerprint
        `(purchase_date, number, total, amount, type)`.
+    3. A bill payment that the card feed reports twice: once as the charge
+       the card saw (“PAGAMENTO ON LINE”, filed by the provider under a
+       shopping-ish category) and again, under a new id, as the bill's own
+       registered payment (“Pagamento recebido”, category
+       *Credit card payment*, stamped with the bill it settles). The two
+       wordings share almost no tokens, so pattern 1's similarity guard
+       never fires on them.
 
     Returns the existing Transaction the caller should reuse; the caller
     decides whether to upgrade its status (pending→posted + swap external_id),
@@ -3616,7 +3675,7 @@ async def _find_synced_duplicate(
     ):
         result = await session.execute(
             select(Transaction).where(
-                Transaction.account_id == account_id,
+                Transaction.account_id == account.id,
                 Transaction.source == "sync",
                 Transaction.installment_purchase_date == txn_data.installment_purchase_date,
                 Transaction.installment_number == txn_data.installment_number,
@@ -3631,7 +3690,48 @@ async def _find_synced_duplicate(
                 continue
             return candidate
 
-    # Path 2: pending↔posted twin on the same account/date/amount/type. The
+    # Path 2: the bill payment reported twice by a credit-card feed. The
+    # load-bearing signal is the provider's own *Credit card payment*
+    # category on one of the two sides — not the wording, which differs by
+    # design here, and not the status, because by the time the bill
+    # registers its payment both rows can already be posted.
+    #
+    # Deliberately symmetric: once the surviving row has adopted the bill
+    # payment's payload, the *other* wording is still in the feed on later
+    # syncs, and it must find its way back to the same row instead of
+    # landing as a fresh copy.
+    #
+    # Same card, same amount, and either the same day or the same bill —
+    # the bill arm catches a provider that dates its registered payment a
+    # day off the charge the card saw. Two genuine payments of an identical
+    # amount on the same card and the same bill would collapse into one;
+    # that is the accepted cost of the match being this narrow.
+    if account.type == "credit_card" and txn_data.type == "credit":
+        incoming_is_payment = _is_card_payment_category(txn_data.pluggy_category)
+        result = await session.execute(
+            select(Transaction).where(
+                Transaction.account_id == account.id,
+                Transaction.source == "sync",
+                Transaction.type == "credit",
+                Transaction.amount == txn_data.amount,
+                Transaction.external_id != txn_data.external_id,
+            )
+        )
+        for candidate in result.scalars():
+            if candidate.external_id and candidate.external_id.startswith("bill_charge:"):
+                continue
+            if not incoming_is_payment and not _is_card_payment_category(
+                _provider_category_of(candidate)
+            ):
+                continue
+            same_day = candidate.date == txn_data.date
+            same_bill = bool(txn_data.bill_external_id) and (
+                txn_data.bill_external_id == _bill_external_id_of(candidate)
+            )
+            if same_day or same_bill:
+                return candidate
+
+    # Path 3: pending↔posted twin on the same account/date/amount/type. The
     # status differential is the load-bearing signal — without it we'd risk
     # collapsing two genuinely separate transactions that happen to share a
     # day and amount. A light description-similarity check guards against
@@ -3651,7 +3751,7 @@ async def _find_synced_duplicate(
         )
     result = await session.execute(
         select(Transaction).where(
-            Transaction.account_id == account_id,
+            Transaction.account_id == account.id,
             Transaction.source == "sync",
             same_date,
             Transaction.amount == txn_data.amount,
@@ -3683,7 +3783,7 @@ async def _find_synced_duplicate(
         ) >= 0.7:
             return candidate
 
-    # Path 3: exact posted/transacted timestamp fingerprint. Some SimpleFIN
+    # Path 4: exact posted/transacted timestamp fingerprint. Some SimpleFIN
     # bridges re-key already-posted rows on later pulls, so status does not
     # differ. The raw bank timestamps plus same account/date/amount/type and a
     # near-identical description are specific enough to collapse the re-keyed
@@ -3694,7 +3794,7 @@ async def _find_synced_duplicate(
     if posted is not None or transacted_at is not None:
         result = await session.execute(
             select(Transaction).where(
-                Transaction.account_id == account_id,
+                Transaction.account_id == account.id,
                 or_(
                     Transaction.source == "sync",
                     (
@@ -3775,7 +3875,7 @@ async def _find_synced_duplicate(
     entry_ref = entry_ref.strip() if isinstance(entry_ref, str) else ""
     if entry_ref and entry_ref != "0":
         statement = select(Transaction).where(
-            Transaction.account_id == account_id,
+            Transaction.account_id == account.id,
             or_(
                 Transaction.source == "sync",
                 Transaction.source.in_(LOCAL_IMPORT_SOURCES),
@@ -3872,7 +3972,7 @@ async def _find_synced_duplicate(
     # merchant description, so accept only one exact normalized merchant/payee.
     local_match = await find_unique_transaction_match(
         session,
-        account_id,
+        account.id,
         txn_data,
         LOCAL_IMPORT_SOURCES,
         unclaimed_only=True,
@@ -3885,7 +3985,7 @@ async def _find_synced_duplicate(
     # `_find_settled_eb_hold`. Last, so it never takes a row another path
     # would have matched. Only Enable Banking syncs pass `live_external_ids`.
     return await _find_settled_eb_hold(
-        session, account_id, txn_data, live_external_ids, incoming_batch,
+        session, account.id, txn_data, live_external_ids, incoming_batch,
     )
 
 
@@ -4001,7 +4101,7 @@ async def _promote_settled_pending(
     rekeyed = transaction is None
     if rekeyed:
         transaction = await _find_synced_duplicate(
-            session, account.id, txn_data, incoming_external_ids
+            session, account, txn_data, incoming_external_ids
         )
     if (
         transaction is None
@@ -5502,14 +5602,14 @@ async def _sync_connection(
                     merged_count += 1
                     continue
 
-                # Pass 3: pending↔posted twin (and the credit-card
-                # installment variant). When the same logical operation
-                # comes back under a new external id with a different
-                # status, fingerprint match collapses it instead of letting
+                # Pass 3: the same operation coming back under a new
+                # external id — a pending row that posted, an installment
+                # already charged, a bill payment the card feed reports
+                # twice. Fingerprint match collapses it instead of letting
                 # both rows land.
                 synced_dup = await _find_synced_duplicate(
                     session,
-                    account.id,
+                    account,
                     txn_data,
                     incoming_txn_external_ids,
                     live_external_ids=hold_live_ids,
@@ -5567,6 +5667,16 @@ async def _sync_connection(
                             session, user_id, synced_dup,
                             manual_description=manual_description,
                             synced_payee_id=linked_payee_id,
+                        )
+                        _relink_bill(synced_dup, txn_data, account, bills_by_external_id)
+                    elif _is_registered_bill_payment(synced_dup, txn_data):
+                        # The bill's registered payment for a charge we hold
+                        # (see _is_registered_bill_payment): adopt its id,
+                        # payload and bill, keep the user's row as it is.
+                        _merge_sync_metadata(
+                            synced_dup,
+                            txn_data,
+                            replace_external_id=synced_dup.source == "sync",
                         )
                         _relink_bill(synced_dup, txn_data, account, bills_by_external_id)
                     elif synced_dup.external_id != txn_data.external_id:
