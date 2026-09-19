@@ -841,6 +841,7 @@
     "greetingAfternoon": "नमस्कार",
     "greetingEvening": "शुभ संध्या",
     "availableBalance": "उपलब्ध राशि",
+    "cashNow": "अभी नकद",
     "netWorth": "कुल संपत्ति",
     "netWorthTooltip": "नकद + निवेश खाते + निवेशित संपत्तियाँ, घटा बकाया क्रेडिट कार्ड बिल। निवेश को उपलब्ध नकद नहीं माना जाता।",
     "creditCardBalance": "बकाया क्रेडिट कार्ड बिल",

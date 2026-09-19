@@ -849,6 +849,7 @@
     "greetingAfternoon": "Dobrý deň",
     "greetingEvening": "Dobrý večer",
     "availableBalance": "Dostupný zostatok na účtoch",
+    "cashNow": "Hotovosť teraz",
     "netWorth": "Čisté imanie",
     "netWorthTooltip": "Hotovosť + investičné účty + investované aktíva, po odpočítaní otvorených faktúr kreditnej karty. Investície sa nepovažujú za dostupné peniaze.",
     "creditCardBalance": "Otvorené faktúry kreditnej karty",

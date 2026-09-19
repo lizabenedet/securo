@@ -843,6 +843,7 @@
     "greetingAfternoon": "Boa tarde",
     "greetingEvening": "Boa noite",
     "availableBalance": "Saldo disponível em contas",
+    "cashNow": "Caixa agora",
     "netWorth": "Património líquido",
     "netWorthTooltip": "Caixa + contas de investimento + património investido, descontando faturas de cartão em aberto. O investimento não conta como dinheiro disponível.",
     "creditCardBalance": "Faturas de cartão em aberto",

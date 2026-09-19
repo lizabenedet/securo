@@ -849,6 +849,7 @@
     "greetingAfternoon": "Dzień dobry",
     "greetingEvening": "Dobry wieczór",
     "availableBalance": "Dostępne saldo na kontach",
+    "cashNow": "Gotówka teraz",
     "netWorth": "Majątek netto",
     "netWorthTooltip": "Gotówka + konta inwestycyjne + zainwestowane aktywa, pomniejszone o otwarte rachunki karty kredytowej. Inwestycje nie liczą się jako dostępna gotówka.",
     "creditCardBalance": "Otwarte rachunki karty kredytowej",

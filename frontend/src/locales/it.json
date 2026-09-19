@@ -843,6 +843,7 @@
     "greetingAfternoon": "Buon pomeriggio",
     "greetingEvening": "Buonasera",
     "availableBalance": "Saldo disponibile in conto",
+    "cashNow": "Liquidità attuale",
     "netWorth": "Patrimonio netto",
     "netWorthTooltip": "Liquidità + conti di investimento + beni investiti, meno le fatture della carta di credito aperte. Gli investimenti non contano come denaro disponibile.",
     "creditCardBalance": "Fatture della carta aperte",
