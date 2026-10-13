@@ -1558,10 +1558,14 @@ async def _account_balance_at(
 ) -> float:
     """Get balance for a single account at a specific date.
 
-    The default is the current/posted view: pending rows and future-dated rows
-    do not affect it. Connected accounts are the one explicit exception at the
-    current cutoff: their provider balance is returned verbatim so it keeps
-    matching the bank app. Forecast callers add pending/future rows separately.
+    For a manual account the default is the posted view: pending rows and
+    future-dated rows do not affect it.
+
+    A connected account is read from its provider balance instead, which keeps
+    matching the bank app, and that number counts whatever the provider holds
+    as pending. `include_pending` therefore changes nothing for a connected
+    account — at any cutoff it is the ledger as the provider sees it. Forecast
+    callers add future-dated rows separately.
     """
     today = app_today()
     balance_cutoff = min(cutoff, today)
@@ -1576,9 +1580,18 @@ async def _account_balance_at(
         if cutoff >= today:
             return current_bal
 
-        status_filter = [] if include_pending else [Transaction.status == "posted"]
-        # Subtract activity after cutoff to get the balance AT cutoff
-        # Exclude ignored transactions from balance calculation
+        # Walk back from the provider number by everything dated after the
+        # cutoff — pending included, whatever `include_pending` says. The
+        # provider's own balance counts pending rows, so a history that
+        # dropped them would measure a different quantity from the current
+        # point and the series would step at its own last value.
+        #
+        # This used to remove every pending row instead, of any date, which
+        # took out the very charges that belong to the month being drawn. On a
+        # card feed that leaves weeks of charges pending, that was more than
+        # the debt itself: the net worth chart drew 1,852 of card debt for
+        # September 2026 where the ledger said 8,375, having crossed zero into
+        # a positive balance on the way.
         delta_after = await session.scalar(
             select(func.coalesce(func.sum(signed_amount_expr(account.currency)), 0))
             .outerjoin(Category, Transaction.category_id == Category.id)
@@ -1587,34 +1600,13 @@ async def _account_balance_at(
                 Transaction.date > cutoff,
                 Transaction.date <= today,
                 Transaction.is_ignored == False,
-                *status_filter,
                 or_(
                     Transaction.category_id.is_(None),
                     Category.is_ignored == False,
                 ),
             )
         )
-        historical = current_bal - float(delta_after or 0)
-        if not include_pending:
-            # Provider snapshots can include pending rows. Remove those from
-            # historical posted-only snapshots; the current snapshot above is
-            # intentionally left untouched to preserve provider parity.
-            pending_delta = await session.scalar(
-                select(func.coalesce(func.sum(signed_amount_expr(account.currency)), 0))
-                .outerjoin(Category, Transaction.category_id == Category.id)
-                .where(
-                    Transaction.account_id == account.id,
-                    Transaction.date <= today,
-                    Transaction.status == "pending",
-                    Transaction.is_ignored == False,
-                    or_(
-                        Transaction.category_id.is_(None),
-                        Category.is_ignored == False,
-                    ),
-                )
-            )
-            historical -= float(pending_delta or 0)
-        return historical
+        return current_bal - float(delta_after or 0)
     else:
         # Manual: sum signed transactions up to cutoff
         # Exclude ignored transactions from balance calculation
@@ -1673,7 +1665,7 @@ async def _account_balances_at(
     Manual cutoffs are capped at today, as there, so two cutoffs after today
     share a column. Connected accounts are the same: from today on the provider
     balance is returned verbatim, and before it the provider balance has the
-    activity after the cutoff (and, by default, the pending rows) taken off.
+    activity after the cutoff, pending rows included, taken off.
     """
     if not accounts or not cutoffs:
         return {}
@@ -1734,7 +1726,12 @@ async def _account_balances_at(
         before_today = sorted({cutoff for cutoff in wanted if cutoff < today})
         before_index = {cutoff: i for i, cutoff in enumerate(before_today)}
         signed = signed_amount_expr(currency)
-        status_filter = [] if include_pending else [Transaction.status == "posted"]
+        # Walked back by everything dated after the cutoff, pending included,
+        # whatever `include_pending` says: the provider balance counts its
+        # pending rows, so a history that dropped them would measure another
+        # quantity (see `_account_balance_at`). Removing every pending row, of
+        # any date, used to take out the charges of the very month drawn and
+        # put September 2026's card debt at 1,852 where the ledger said 8,375.
         deltas: dict[uuid.UUID, list[float]] = {}
         for start, chunk in _column_batches(before_today):
             sums = [
@@ -1749,7 +1746,6 @@ async def _account_balances_at(
                 .where(
                     *_scope(ids),
                     Transaction.date <= today,
-                    *status_filter,
                 )
                 .group_by(Transaction.account_id)
             )
@@ -1757,22 +1753,6 @@ async def _account_balances_at(
                 values = deltas.setdefault(row[0], [0.0] * len(before_today))
                 for offset in range(len(chunk)):
                     values[start + offset] = float(row[offset + 1] or 0)
-        pending: dict[uuid.UUID, float] = {}
-        if not include_pending:
-            rows = await session.execute(
-                select(
-                    Transaction.account_id,
-                    func.coalesce(func.sum(signed), 0),
-                )
-                .outerjoin(Category, Transaction.category_id == Category.id)
-                .where(
-                    *_scope(ids),
-                    Transaction.date <= today,
-                    Transaction.status == "pending",
-                )
-                .group_by(Transaction.account_id)
-            )
-            pending = {row[0]: float(row[1] or 0) for row in rows.all()}
         for account in group:
             current = float(account.balance)
             if account.type in {"credit_card", "loan"}:
@@ -1783,8 +1763,6 @@ async def _account_balances_at(
                     balances[(account.id, cutoff)] = current
                     continue
                 value = current - (delta[before_index[cutoff]] if delta else 0.0)
-                if not include_pending:
-                    value -= pending.get(account.id, 0.0)
                 balances[(account.id, cutoff)] = value
 
     return balances
@@ -1903,21 +1881,15 @@ async def _balances_by_currency_for_types(
     )
 
     connected_deltas: dict[uuid.UUID, float] = {}
-    connected_pending: dict[uuid.UUID, float] = {}
     if connected and cutoff < today:
         connected_ids = [account.id for account in connected]
+        # Pending included on purpose — see `_account_balance_at`, which this
+        # mirrors: the provider balance we walk back from counts pending rows.
         connected_deltas = await grouped_sums(
             connected_ids,
             Transaction.date > cutoff,
             Transaction.date <= today,
-            *([] if include_pending else [Transaction.status == "posted"]),
         )
-        if not include_pending:
-            connected_pending = await grouped_sums(
-                connected_ids,
-                Transaction.date <= today,
-                Transaction.status == "pending",
-            )
 
     balances: dict[uuid.UUID, float] = {}
     for account in accounts:
@@ -1927,8 +1899,6 @@ async def _balances_by_currency_for_types(
                 bal = -bal
             if cutoff < today:
                 bal -= connected_deltas.get(account.id, 0.0)
-                if not include_pending:
-                    bal -= connected_pending.get(account.id, 0.0)
         else:
             bal = manual_sums.get(account.id, 0.0)
         balances[account.id] = bal
