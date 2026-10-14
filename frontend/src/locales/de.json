@@ -1984,7 +1984,10 @@
     "hideWithRulesTitle": "{{name}} ausblenden?",
     "hideWithRulesDescription": "{{count}} aktive Regeln weisen diese Kategorie zu. Das Ausblenden verhindert bereits, dass sie neue Transaktionen kategorisieren. Sie zu deaktivieren stoppt die ganze Regel, einschließlich Zahlungsempfänger oder Notizen, die sie ebenfalls setzt.",
     "hideKeepRules": "Nur ausblenden",
-    "hideAndTurnOffRules": "Ausblenden und Regeln deaktivieren"
+    "hideAndTurnOffRules": "Ausblenden und Regeln deaktivieren",
+    "isFixed": "Fixkosten",
+    "isFixedDesc": "Fällt jeden Monat an, egal in welcher Höhe (Miete, Strom, Internet). Ordnet diese Kategorie im Bericht Fix × Variabel unter Fix ein.",
+    "isFixedBadge": "Fix"
   },
   "categoryIcons": {
     "house": "Wohnung / Wohnen",
@@ -2686,7 +2689,17 @@
       "page": "Seite {{page}} von {{pages}}",
       "previousPage": "Vorherige Seite",
       "nextPage": "Nächste Seite"
-    }
+    },
+    "fixedVariable": "Fix × Variabel",
+    "fixed": "Fix",
+    "variable": "Variabel",
+    "fixedAverage": "Fix pro Monat",
+    "variableAverage": "Variabel pro Monat",
+    "fixedShareOfIncome": "Fixanteil am Einkommen",
+    "fvMonthlyAverage": "Monatsdurchschnitt",
+    "fvLastPeriod": "Letzter abgeschlossener Zeitraum",
+    "fvRunningNote": "Der laufende Zeitraum ist noch nicht abgeschlossen und zählt nicht zu den Durchschnitten.",
+    "fvNoFixedHint": "Noch keine Kategorie ist als fix markiert, daher erscheint alles als variabel. Markieren Sie sie unter Kategorien."
   },
   "payees": {
     "noPayeeFound": "Kein Zahlungsempfänger gefunden.",
