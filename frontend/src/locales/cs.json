@@ -141,7 +141,8 @@
     "documentation": "Dokumentace",
     "mySubscription": "Moje předplatné",
     "collapseSidebar": "Sbalit boční panel",
-    "expandSidebar": "Rozbalit boční panel"
+    "expandSidebar": "Rozbalit boční panel",
+    "cards": "Karty"
   },
   "invoices": {
     "title": "Faktury",
@@ -947,7 +948,8 @@
     "fxRateUsed": "Kurz: {{rate}}",
     "refreshRates": "Obnovit kurzy",
     "ratesRefreshed": "Kurzy aktualizovány",
-    "ratesError": "Kurzy se nepodařilo aktualizovat"
+    "ratesError": "Kurzy se nepodařilo aktualizovat",
+    "cashNow": "Hotovost teď"
   },
   "transactions": {
     "title": "Transakce",
@@ -1865,7 +1867,17 @@
     "summaryNet": "Čistý zůstatek",
     "summaryTransfers": "Vynechané převody: {{count}}",
     "summaryUnconverted": "Bez směnného kurzu, vynecháno: {{count}}",
-    "summaryFailed": "Součty za měsíc se nepodařilo načíst"
+    "summaryFailed": "Součty za měsíc se nepodařilo načíst",
+    "summaryNet": "Čistá částka",
+    "suggestionsTitle": "Návrhy z vaší historie",
+    "suggestionsCount": "Nalezeno: {{count}}",
+    "suggestionsHelp": "Platby, které přicházejí pravidelně, ale ještě nemají opakovanou platbu. Když je přidáte, předpověď peněžních toků ukáže, kdy peníze skutečně odcházejí.",
+    "suggestionsSeen": "viděno {{count}}×",
+    "suggestionsConfidence": "{{percent}} % pravidelnost",
+    "suggestionsAccounts": "{{count}} účtů",
+    "suggestionsAdd": "Přidat",
+    "suggestionsDismiss": "Zamítnout tento návrh",
+    "suggestionsMuteCategory": "Ztlumit kategorii"
   },
   "rules": {
     "searchPlaceholder": "Hledat pravidla...",
@@ -2075,7 +2087,10 @@
     "hideWithRulesTitle": "Skrýt {{name}}?",
     "hideWithRulesDescription": "Tuto kategorii přiřazuje {{count}} aktivních pravidel. Skrytí kategorie jim zabrání kategorizovat nové transakce. Jejich vypnutí zastaví celé pravidlo včetně příjemce nebo poznámek, které také nastavuje.",
     "hideKeepRules": "Jen skrýt",
-    "hideAndTurnOffRules": "Skrýt a vypnout pravidla"
+    "hideAndTurnOffRules": "Skrýt a vypnout pravidla",
+    "isFixed": "Fixní výdaj",
+    "isFixedDesc": "Přichází každý měsíc bez ohledu na částku (nájem, elektřina, internet). Zařadí tuto kategorii mezi fixní v přehledu Fixní × variabilní.",
+    "isFixedBadge": "Fixní"
   },
   "categoryIcons": {
     "house": "Domov / Bydlení",
@@ -2807,7 +2822,17 @@
       "page": "Strana {{page}} z {{pages}}",
       "previousPage": "Předchozí strana",
       "nextPage": "Další strana"
-    }
+    },
+    "fixedVariable": "Fixní × variabilní",
+    "fixed": "Fixní",
+    "variable": "Variabilní",
+    "fixedAverage": "Fixní za měsíc",
+    "variableAverage": "Variabilní za měsíc",
+    "fixedShareOfIncome": "Podíl fixních na příjmu",
+    "fvMonthlyAverage": "Měsíční průměr",
+    "fvLastPeriod": "Poslední uzavřené období",
+    "fvRunningNote": "Aktuální období ještě běží, a proto není v průměrech zahrnuto.",
+    "fvNoFixedHint": "Zatím není žádná kategorie označena jako fixní, takže vše je zobrazeno jako variabilní. Označte je v Kategoriích."
   },
   "payees": {
     "noPayeeFound": "Příjemce nebyl nalezen.",
@@ -5429,5 +5454,22 @@
     "gone": "Tato pozvánka už neplatí. Požádejte odesílatele o novou.",
     "missing": "Tento odkaz je neúplný. Otevřete odkaz z pozvánky znovu.",
     "accountExists": "Účet s touto adresou už existuje. Přihlaste se a pozvánku přijměte."
+  },
+  "cards": {
+    "title": "Karty",
+    "card": "Karta",
+    "empty": "Žádné účty kreditních karet",
+    "emptyHint": "Karty se zde zobrazí, jakmile bude existovat účet kreditní karty.",
+    "unnamed": "Karta",
+    "rename": "Přejmenovat",
+    "namePlaceholder": "např. mamčina karta",
+    "lastUsed": "Naposledy použita {{date}}",
+    "neverUsed": "Nikdy nepoužita",
+    "usageByMonth": "Využití po měsících",
+    "noSpend": "V tomto období žádné výdaje",
+    "allCards": "Všechny karty",
+    "byCategory": "Podle kategorie",
+    "uncategorized": "Bez kategorie",
+    "charges": "Platby"
   }
 }

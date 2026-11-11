@@ -141,7 +141,8 @@
     "documentation": "Dokumentáció",
     "mySubscription": "Előfizetésem",
     "collapseSidebar": "Oldalsáv összecsukása",
-    "expandSidebar": "Oldalsáv kinyitása"
+    "expandSidebar": "Oldalsáv kinyitása",
+    "cards": "Kártyák"
   },
   "invoices": {
     "title": "Számlázás",
@@ -917,7 +918,8 @@
     "fxRateUsed": "Árfolyam: {{rate}}",
     "refreshRates": "Árfolyamok frissítése",
     "ratesRefreshed": "Árfolyamok frissítve",
-    "ratesError": "Nem sikerült frissíteni az árfolyamokat"
+    "ratesError": "Nem sikerült frissíteni az árfolyamokat",
+    "cashNow": "Készpénz most"
   },
   "transactions": {
     "title": "Tranzakciók",
@@ -1767,7 +1769,17 @@
     "summaryNet": "Nettó",
     "summaryTransfers": "Kihagyott átvezetések: {{count}}",
     "summaryUnconverted": "Árfolyam nélkül, kihagyva: {{count}}",
-    "summaryFailed": "Nem sikerült betölteni a hónap összesítőit"
+    "summaryFailed": "Nem sikerült betölteni a hónap összesítőit",
+    "summaryNet": "Nettó",
+    "suggestionsTitle": "Javaslatok az előzményeid alapján",
+    "suggestionsCount": "{{count}} találat",
+    "suggestionsHelp": "Rendszeresen érkező terhelések, amelyekhez még nincs ismétlődő számla. Ha hozzáadod őket, a pénzforgalmi előrejelzés megmutatja, mikor megy ki ténylegesen a pénz.",
+    "suggestionsSeen": "{{count}} alkalommal látva",
+    "suggestionsConfidence": "{{percent}}% rendszeres",
+    "suggestionsAccounts": "{{count}} számla",
+    "suggestionsAdd": "Hozzáadás",
+    "suggestionsDismiss": "Javaslat elvetése",
+    "suggestionsMuteCategory": "Kategória némítása"
   },
   "rules": {
     "searchPlaceholder": "Szabályok keresése...",
@@ -1955,7 +1967,10 @@
     "hideWithRulesTitle": "{{name}} elrejtése?",
     "hideWithRulesDescription": "{{count}} aktív szabály rendeli hozzá ezt a kategóriát. Már az elrejtés is megakadályozza, hogy új tranzakciókat ebbe kategorizáljanak. Ha kikapcsolod őket, a teljes szabály leáll, az általa beállított partnerrel és jegyzetekkel együtt.",
     "hideKeepRules": "Csak elrejtés",
-    "hideAndTurnOffRules": "Elrejtés és a szabályok kikapcsolása"
+    "hideAndTurnOffRules": "Elrejtés és a szabályok kikapcsolása",
+    "isFixed": "Fix kiadás",
+    "isFixedDesc": "Minden hónapban jön, összegtől függetlenül (lakbér, áram, internet). A Fix × változó kimutatásban a fix kiadások közé sorolja ezt a kategóriát.",
+    "isFixedBadge": "Fix"
   },
   "categoryIcons": {
     "house": "Otthon / Lakás",
@@ -2657,7 +2672,17 @@
       "page": "{{page}}. oldal / {{pages}}",
       "previousPage": "Előző oldal",
       "nextPage": "Következő oldal"
-    }
+    },
+    "fixedVariable": "Fix × változó",
+    "fixed": "Fix",
+    "variable": "Változó",
+    "fixedAverage": "Fix havonta",
+    "variableAverage": "Változó havonta",
+    "fixedShareOfIncome": "Fix kiadások aránya a bevételhez",
+    "fvMonthlyAverage": "Havi átlag",
+    "fvLastPeriod": "Utolsó lezárt időszak",
+    "fvRunningNote": "Az aktuális időszak még tart, ezért nem számít bele az átlagokba.",
+    "fvNoFixedHint": "Még egyetlen kategória sincs fixnek jelölve, ezért minden változóként jelenik meg. Jelöld meg őket a Kategóriákban."
   },
   "payees": {
     "noPayeeFound": "Nincs ilyen partner.",
@@ -5203,5 +5228,22 @@
     "gone": "Ez a meghívó már nem érvényes. Kérj újat attól, aki küldte.",
     "missing": "Ez a link hiányos. Nyisd meg újra a meghívóban lévő linket.",
     "accountExists": "Ehhez a címhez már tartozik fiók. Jelentkezz be a meghívó elfogadásához."
+  },
+  "cards": {
+    "title": "Kártyák",
+    "card": "Kártya",
+    "empty": "Nincs hitelkártya-számla",
+    "emptyHint": "A kártyák itt jelennek meg, amint létezik egy hitelkártya-számla.",
+    "unnamed": "Kártya",
+    "rename": "Átnevezés",
+    "namePlaceholder": "pl. anya kártyája",
+    "lastUsed": "Utoljára használva: {{date}}",
+    "neverUsed": "Soha nem használt",
+    "usageByMonth": "Használat havonta",
+    "noSpend": "Nincs kiadás ebben az időszakban",
+    "allCards": "Összes kártya",
+    "byCategory": "Kategória szerint",
+    "uncategorized": "Kategória nélkül",
+    "charges": "Terhelések"
   }
 }
