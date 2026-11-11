@@ -768,7 +768,11 @@ async def _owner_split_rows(
         date_col >= month_start,
         date_col < month_end,
         date_col <= app_today(),
-        Transaction.status == "posted",
+        # Fork: a pending row that already happened counts as an actual
+        # (see `has_already_happened`), so the friends' shares come off it
+        # here too. Upstream's posted-only rule would leave a pending split
+        # purchase counted in full.
+        has_already_happened(app_today()),
         counts_as_user_pnl(Transaction.category_id),
     )
     filters = (Transaction.user_id == user_id, *row_filters)

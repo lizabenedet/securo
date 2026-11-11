@@ -1002,7 +1002,7 @@ async def get_income_expenses_report(
             # the actuals query above counts it. Leaving it here too would
             # bill the same purchase twice. A recurring placeholder is the
             # exception: it is still a guess, so it stays in the forecast.
-            if _has_already_happened_row(tx, real_today):
+            if _has_already_happened_row(tx, real_today, accounting_mode):
                 continue
             stamped = await viewer.convert(
                 session, tx.user_id, tx.amount_primary, tx.date,
