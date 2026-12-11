@@ -333,14 +333,17 @@ async def test_a_split_expense_counts_only_the_viewers_share(
     body = (await _report(client, auth_headers, "net", start, end)).json()
     assert sum(r["value"] for r in body["rows"]) == 5000.0 - 2420.0
 
-    # The native report over the same period adds up to the same expense total.
+    # The native report over the same period adds up to the same expense total,
+    # plus the fixture's 999.00 pending purchase: in this fork a pending purchase
+    # has already happened and counts as spending in the native reports, while a
+    # plugin's ledger still reads only posted rows.
     native = (await client.get(
         "/api/reports/income-expenses",
         params={"start_date": start.isoformat(), "end_date": end.isoformat(), "interval": "monthly"},
         headers=auth_headers,
     )).json()
     expenses = next(b for b in native["summary"]["breakdowns"] if b["key"] == "expenses")
-    assert expenses["value"] == 2420.0
+    assert expenses["value"] == 2420.0 + 999.0
 
 
 @pytest.mark.asyncio
