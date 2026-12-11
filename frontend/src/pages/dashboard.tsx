@@ -60,7 +60,6 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { useAuth } from '@/contexts/auth-context'
 import { WorkspaceContext, useHasModule } from '@/contexts/workspace-context'
 import { useCollectionFilter } from '@/contexts/collection-filter-context'
-import { useWorkspace } from '@/contexts/workspace-context'
 import { assetValue, cashNowAssets } from '@/lib/cash-now'
 import { resolveDateFnsLocale } from '@/lib/date-fns-locale'
 import type { Rule, Transaction } from '@/types'
@@ -711,7 +710,6 @@ export default function DashboardPage() {
   // day (a cofrinho), with no card bill taken off. This fork's headline:
   // net worth, just below it, is where the card debt is subtracted. See
   // lib/cash-now.ts for what counts.
-  const { hasModule } = useWorkspace()
   const assetsEnabled = hasModule('assets')
   const { data: assetsList } = useQuery({
     queryKey: ['assets'],

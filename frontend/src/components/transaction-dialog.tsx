@@ -654,11 +654,6 @@ function TransactionForm({
   const [categoryId, setCategoryId] = useState(seed?.category_id ?? '')
   const [accountId, setAccountId] = useState(seed?.account_id ?? defaultAccountId ?? '')
   const [notes, setNotes] = useState(seed?.notes ?? '')
-
-  const selectedAccount = useMemo(
-    () => accounts.find((acc) => acc.id === accountId),
-    [accounts, accountId],
-  )
   // Manual CC bucketing override (issue #92). Empty = auto. Visible only
   // when the selected account is a credit card.
   const [effectiveBillDate, setEffectiveBillDate] = useState(seed?.effective_bill_date ?? '')
@@ -1884,7 +1879,7 @@ function TransactionForm({
           hideAmounts={hideAmounts}
         />
       )}
-      <div className={cn("grid gap-4", !showPayees ? "grid-cols-1" : "grid-cols-2")}>
+      <div className={cn("grid gap-4", isSynced || !showPayees ? "grid-cols-1" : "grid-cols-2")}>
         {showPayees && (
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
@@ -1940,16 +1935,9 @@ function TransactionForm({
             )}
           </div>
         )}
-        <div className="space-y-2">
-          <Label htmlFor={`${id}-account`}>{t('transactions.account')}</Label>
-          {isSynced ? (
-            // A synced row cannot change accounts (the feed owns that), but
-            // it still has to say where the charge came from. Hiding the
-            // field left the dialog unable to answer that one question.
-            <div className="w-full border border-border rounded-md px-3 py-2 text-sm bg-muted/40 text-muted-foreground">
-              {selectedAccount ? getAccountLabel(selectedAccount) : '—'}
-            </div>
-          ) : (
+        {!isSynced && (
+          <div className="space-y-2">
+            <Label htmlFor={`${id}-account`}>{t('transactions.account')}</Label>
             <select
               id={`${id}-account`}
               className="w-full border border-border rounded-md px-3 py-2 text-sm bg-card focus:outline-none focus-visible:ring-ring/30 focus-visible:ring-[2px]"
@@ -1962,8 +1950,8 @@ function TransactionForm({
                 <option key={acc.id} value={acc.id}>{getAccountLabel(acc)}</option>
               ))}
             </select>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {seed?.id && isFlagged && (
