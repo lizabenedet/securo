@@ -95,29 +95,15 @@ function renderPage(account: ReservedAccountFixture) {
 }
 
 describe('account-detail reserved balances (ADR 0022)', () => {
-  it('lists the cofrinhos including the zeroed one, with the same-currency total', async () => {
+  // Fork: upstream lists the cofrinhos here as figures it never sums. This
+  // fork syncs them as holdings counted in net worth (Assets page), so the
+  // list would show the same money twice; the panel stays hidden.
+  it('does not list the cofrinhos, which the fork counts as holdings', async () => {
     renderPage(reservedAccount)
 
-    expect(await screen.findByText(i18n.t('accounts.reservedBalances'))).toBeInTheDocument()
-    expect(screen.getByText(i18n.t('accounts.reservedBalancesHint'))).toBeInTheDocument()
-    expect(screen.getByText('Emergency fund')).toBeInTheDocument()
-    expect(screen.getByText('Round-up savings')).toBeInTheDocument()
-    expect(screen.getByText('Marketplace savings')).toBeInTheDocument()
-    // The total shares its figure with the balance cards, so read the row.
-    const totalRow = screen.getByText(i18n.t('accounts.reservedTotal')).parentElement
-    expect(totalRow).toHaveTextContent(/4,000\.00/)
-  })
-
-  it('falls back to a localized label when the provider gives no name', async () => {
-    renderPage({
-      ...base,
-      reserved_balances: [
-        { id: 'r1', external_id: 'x', name: null, currency: 'BRL', amount: 10 },
-      ],
-      reserved_total: 10,
-    })
-
-    expect(await screen.findByText(i18n.t('accounts.reservedBalanceFallback'))).toBeInTheDocument()
+    await screen.findByRole('heading', { name: 'Mercado Pago' })
+    expect(screen.queryByText(i18n.t('accounts.reservedBalances'))).not.toBeInTheDocument()
+    expect(screen.queryByText('Emergency fund')).not.toBeInTheDocument()
   })
 
   it('renders nothing when the account has no reserved balances', async () => {

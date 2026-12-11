@@ -226,6 +226,10 @@ function utilizationColor(pct: number): string {
 
 type TxWithBalance = Transaction & { runningBalance: number }
 
+// Fork: the cofrinhos are holdings here (see the panel below), so upstream's
+// read-only list of reserved balances stays off.
+const SHOW_RESERVED_BALANCES = false
+
 export default function AccountDetailPage() {
   const { id } = useParams<{ id: string }>()
   const { t, i18n } = useTranslation()
@@ -1377,7 +1381,10 @@ export default function AccountDetailPage() {
         </div>
       )}
 
-      {!isCreditCard && (account.reserved_balances?.length ?? 0) > 0 && (
+      {/* Fork: hidden. The cofrinhos are synced as holdings and counted in
+          net worth (Assets page); listing them again here, as figures
+          upstream never sums, would show the same money twice. */}
+      {SHOW_RESERVED_BALANCES && !isCreditCard && (account.reserved_balances?.length ?? 0) > 0 && (
         <div className="bg-card rounded-xl border border-border shadow-sm p-4 sm:p-5 mb-6">
           <p className="text-sm font-semibold text-foreground mb-1">
             {t('accounts.reservedBalances')}
