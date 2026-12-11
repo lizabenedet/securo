@@ -1770,7 +1770,6 @@
     "summaryTransfers": "Kihagyott átvezetések: {{count}}",
     "summaryUnconverted": "Árfolyam nélkül, kihagyva: {{count}}",
     "summaryFailed": "Nem sikerült betölteni a hónap összesítőit",
-    "summaryNet": "Nettó",
     "suggestionsTitle": "Javaslatok az előzményeid alapján",
     "suggestionsCount": "{{count}} találat",
     "suggestionsHelp": "Rendszeresen érkező terhelések, amelyekhez még nincs ismétlődő számla. Ha hozzáadod őket, a pénzforgalmi előrejelzés megmutatja, mikor megy ki ténylegesen a pénz.",

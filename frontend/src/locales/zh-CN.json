@@ -141,7 +141,8 @@
     "documentation": "文档",
     "mySubscription": "我的订阅",
     "collapseSidebar": "收起侧边栏",
-    "expandSidebar": "展开侧边栏"
+    "expandSidebar": "展开侧边栏",
+    "cards": "卡片"
   },
   "invoices": {
     "title": "发票",
@@ -917,7 +918,8 @@
     "fxRateUsed": "使用汇率：{{rate}}",
     "refreshRates": "刷新汇率",
     "ratesRefreshed": "汇率已更新",
-    "ratesError": "汇率更新失败"
+    "ratesError": "汇率更新失败",
+    "cashNow": "现有现金"
   },
   "transactions": {
     "title": "交易记录",
@@ -1767,7 +1769,16 @@
     "summaryNet": "净额",
     "summaryTransfers": "已排除的转账：{{count}}",
     "summaryUnconverted": "无汇率已排除：{{count}}",
-    "summaryFailed": "无法加载本月汇总"
+    "summaryFailed": "无法加载本月汇总",
+    "suggestionsAccounts": "{{count}} 个账户",
+    "suggestionsAdd": "添加",
+    "suggestionsConfidence": "{{percent}}% 规律",
+    "suggestionsCount": "找到 {{count}} 项",
+    "suggestionsDismiss": "忽略此建议",
+    "suggestionsHelp": "按固定周期出现、但尚未设为定期账单的支出。添加后，现金流预测会显示资金实际流出的时间。",
+    "suggestionsMuteCategory": "屏蔽此类别",
+    "suggestionsSeen": "出现 {{count}} 次",
+    "suggestionsTitle": "根据历史记录的建议"
   },
   "rules": {
     "searchPlaceholder": "搜索规则...",
@@ -1955,7 +1966,10 @@
     "hideWithRulesTitle": "隐藏“{{name}}”？",
     "hideWithRulesDescription": "有 {{count}} 条启用中的规则会分配此分类。仅隐藏分类即会阻止它们为新交易分配此分类；停用规则则会停用整条规则，包括其中设置的交易对象或备注。",
     "hideKeepRules": "仅隐藏",
-    "hideAndTurnOffRules": "隐藏并停用规则"
+    "hideAndTurnOffRules": "隐藏并停用规则",
+    "isFixed": "固定支出",
+    "isFixedBadge": "固定",
+    "isFixedDesc": "每月都会发生，无论金额多少（房租、电费、网费）。在“固定 × 可变”报表中归入固定类。"
   },
   "categoryIcons": {
     "house": "家居 / 住房",
@@ -2657,7 +2671,17 @@
       "page": "第 {{page}} / {{pages}} 页",
       "previousPage": "上一页",
       "nextPage": "下一页"
-    }
+    },
+    "fixed": "固定",
+    "fixedAverage": "每月固定支出",
+    "fixedShareOfIncome": "固定支出占收入比例",
+    "fixedVariable": "固定 × 可变",
+    "fvLastPeriod": "上一个已结束期间",
+    "fvMonthlyAverage": "月平均",
+    "fvNoFixedHint": "还没有类别被标记为固定，因此全部显示为可变。请在“类别”中标记。",
+    "fvRunningNote": "当前期间尚未结束，不计入平均值。",
+    "variable": "可变",
+    "variableAverage": "每月可变支出"
   },
   "payees": {
     "noPayeeFound": "未找到交易对象。",
@@ -5203,5 +5227,22 @@
     "gone": "此邀请已失效。请向发送者索取新的邀请。",
     "missing": "此链接不完整。请重新打开邀请中的链接。",
     "accountExists": "该地址已有账户。请登录后接受邀请。"
+  },
+  "cards": {
+    "allCards": "所有卡片",
+    "byCategory": "按类别",
+    "card": "卡片",
+    "charges": "消费记录",
+    "empty": "没有信用卡账户",
+    "emptyHint": "创建信用卡账户后，卡片会显示在这里。",
+    "lastUsed": "最近使用 {{date}}",
+    "namePlaceholder": "例如：妈妈的卡",
+    "neverUsed": "从未使用",
+    "noSpend": "此期间没有消费",
+    "rename": "重命名",
+    "title": "卡片",
+    "uncategorized": "未分类",
+    "unnamed": "卡片",
+    "usageByMonth": "逐月使用情况"
   }
 }

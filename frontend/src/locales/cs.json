@@ -1868,7 +1868,6 @@
     "summaryTransfers": "Vynechané převody: {{count}}",
     "summaryUnconverted": "Bez směnného kurzu, vynecháno: {{count}}",
     "summaryFailed": "Součty za měsíc se nepodařilo načíst",
-    "summaryNet": "Čistá částka",
     "suggestionsTitle": "Návrhy z vaší historie",
     "suggestionsCount": "Nalezeno: {{count}}",
     "suggestionsHelp": "Platby, které přicházejí pravidelně, ale ještě nemají opakovanou platbu. Když je přidáte, předpověď peněžních toků ukáže, kdy peníze skutečně odcházejí.",

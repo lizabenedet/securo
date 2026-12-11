@@ -141,7 +141,8 @@
     "documentation": "תיעוד",
     "mySubscription": "המינוי שלי",
     "collapseSidebar": "כיווץ סרגל הצד",
-    "expandSidebar": "הרחבת סרגל הצד"
+    "expandSidebar": "הרחבת סרגל הצד",
+    "cards": "כרטיסים"
   },
   "invoices": {
     "title": "חשבוניות",
@@ -930,7 +931,8 @@
     "fxRateUsed": "שער חליפין: {{rate}}",
     "refreshRates": "רענון שערי חליפין",
     "ratesRefreshed": "שערי החליפין עודכנו",
-    "ratesError": "עדכון שערי החליפין נכשל"
+    "ratesError": "עדכון שערי החליפין נכשל",
+    "cashNow": "מזומן עכשיו"
   },
   "transactions": {
     "title": "תנועות",
@@ -1782,7 +1784,16 @@
     "summaryNet": "נטו",
     "summaryTransfers": "העברות שלא נכללו: {{count}}",
     "summaryUnconverted": "ללא שער חליפין, לא נכללו: {{count}}",
-    "summaryFailed": "לא ניתן לטעון את סיכומי החודש"
+    "summaryFailed": "לא ניתן לטעון את סיכומי החודש",
+    "suggestionsAccounts": "{{count}} חשבונות",
+    "suggestionsAdd": "הוספה",
+    "suggestionsConfidence": "{{percent}}% סדירות",
+    "suggestionsCount": "נמצאו {{count}}",
+    "suggestionsDismiss": "דחיית ההצעה",
+    "suggestionsHelp": "חיובים שמגיעים במועדים קבועים אך עדיין אין להם חשבון חוזר. הוספתם תגרום לתחזית תזרים המזומנים להראות מתי הכסף יוצא בפועל.",
+    "suggestionsMuteCategory": "השתקת קטגוריה",
+    "suggestionsSeen": "נראה {{count}} פעמים",
+    "suggestionsTitle": "הצעות מתוך ההיסטוריה שלך"
   },
   "rules": {
     "searchPlaceholder": "חיפוש כללים...",
@@ -1975,7 +1986,10 @@
     "hideWithRulesTitle": "להסתיר את {{name}}?",
     "hideWithRulesDescription": "{{count}} כללים פעילים משייכים קטגוריה זו. ההסתרה כבר מונעת מהם לסווג תנועות חדשות. כיבוי הכללים עוצר את הכלל כולו, כולל מוטב או הערות שהוא מגדיר.",
     "hideKeepRules": "הסתרה בלבד",
-    "hideAndTurnOffRules": "הסתרה וכיבוי הכללים"
+    "hideAndTurnOffRules": "הסתרה וכיבוי הכללים",
+    "isFixed": "הוצאה קבועה",
+    "isFixedBadge": "קבועה",
+    "isFixedDesc": "מגיעה כל חודש, בכל סכום (שכירות, חשמל, אינטרנט). משייכת את הקטגוריה לקבועות בדוח קבוע × משתנה."
   },
   "categoryIcons": {
     "house": "בית / דיור",
@@ -2680,7 +2694,17 @@
       "page": "עמוד {{page}} מתוך {{pages}}",
       "previousPage": "העמוד הקודם",
       "nextPage": "העמוד הבא"
-    }
+    },
+    "fixed": "קבוע",
+    "fixedAverage": "קבוע לחודש",
+    "fixedShareOfIncome": "חלק הקבוע מההכנסה",
+    "fixedVariable": "קבוע × משתנה",
+    "fvLastPeriod": "התקופה הסגורה האחרונה",
+    "fvMonthlyAverage": "ממוצע חודשי",
+    "fvNoFixedHint": "עדיין לא סומנה אף קטגוריה כקבועה, ולכן הכול מוצג כמשתנה. אפשר לסמן אותן בקטגוריות.",
+    "fvRunningNote": "התקופה הנוכחית עדיין פתוחה ואינה נכללת בממוצעים.",
+    "variable": "משתנה",
+    "variableAverage": "משתנה לחודש"
   },
   "payees": {
     "noPayeeFound": "לא נמצא מוטב.",
@@ -5250,5 +5274,22 @@
     "gone": "ההזמנה הזו כבר לא בתוקף. בקשו הזמנה חדשה ממי ששלח אותה.",
     "missing": "הקישור חסר. פתחו שוב את הקישור מההזמנה.",
     "accountExists": "כבר קיים חשבון עם הכתובת הזו. התחברו כדי לאשר את ההזמנה."
+  },
+  "cards": {
+    "allCards": "כל הכרטיסים",
+    "byCategory": "לפי קטגוריה",
+    "card": "כרטיס",
+    "charges": "חיובים",
+    "empty": "אין חשבונות כרטיס אשראי",
+    "emptyHint": "כרטיסים יופיעו כאן ברגע שיהיה חשבון כרטיס אשראי.",
+    "lastUsed": "שימוש אחרון {{date}}",
+    "namePlaceholder": "למשל: הכרטיס של אמא",
+    "neverUsed": "לא נעשה שימוש",
+    "noSpend": "אין הוצאות בתקופה זו",
+    "rename": "שינוי שם",
+    "title": "כרטיסים",
+    "uncategorized": "ללא קטגוריה",
+    "unnamed": "כרטיס",
+    "usageByMonth": "שימוש חודש אחר חודש"
   }
 }
