@@ -189,9 +189,14 @@ export default function CardsPage() {
     return groups
   }, [txPage])
 
-  const defaultCardByAccount = useMemo(() => {
+  // A charge belongs to the registered card with its final four on its
+  // account; anything else is the account's catch-all, whose id is the
+  // account's own (the same rule the server applies).
+  const cardByNumber = useMemo(() => {
     const map: Record<string, string> = {}
-    for (const card of cards) if (card.is_default) map[card.account_id] = card.id
+    for (const card of cards) {
+      if (!card.is_default && card.last4) map[`${card.account_id}:${card.last4}`] = card.id
+    }
     return map
   }, [cards])
 
@@ -329,7 +334,7 @@ export default function CardsPage() {
                           ? cardLabel(activeCard, t('cards.unnamed'))
                           : t('cards.allCards')}
                       </p>
-                      {activeCard && !renaming && (
+                      {activeCard && !activeCard.is_default && !renaming && (
                         <button
                           type="button"
                           aria-label={t('cards.rename')}
@@ -588,9 +593,11 @@ export default function CardsPage() {
                       </p>
                       <ul className="divide-y divide-border">
                         {group.items.map((tx) => {
-                          const cardId =
-                            tx.card_id ??
-                            (tx.account_id ? defaultCardByAccount[tx.account_id] : undefined)
+                          const cardId = tx.account_id
+                            ? (tx.card_masked_number
+                                ? cardByNumber[`${tx.account_id}:${tx.card_masked_number}`]
+                                : undefined) ?? tx.account_id
+                            : undefined
                           const card = cardId ? cardById[cardId] : undefined
                           return (
                             <li key={tx.id} className="flex items-center gap-2.5 py-2">

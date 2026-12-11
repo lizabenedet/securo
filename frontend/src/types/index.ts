@@ -561,10 +561,6 @@ export interface Transaction {
   // Last four characters of the physical/virtual card that made this charge.
   // Null when the connected provider does not expose it.
   card_masked_number?: string | null
-  // Which card inside the credit-card account made this charge. Null means
-  // the account's default card — the cards page resolves that, so the API
-  // never invents a card for a charge nobody attributed.
-  card_id?: string | null
   // Manual override for which credit-card bill cycle this tx belongs to
   // (issue #92). Empty / null = use auto bucketing (Pluggy bill_id when
   // available, cycle math otherwise). Setting it forces the tx into the
@@ -3161,6 +3157,9 @@ export interface AppNotificationList {
   items: AppNotification[]
   total: number
   unread_count: number
+}
+
+/**
  * One physical or virtual card inside a credit-card account.
  *
  * `name` is null until someone names it, so the UI falls back to the digits
@@ -3174,7 +3173,9 @@ export interface Card {
   card_brand: string | null
   last4: string | null
   name: string | null
-  /** The account's catch-all card: fees, imports and manual entries. */
+  /** The account's catch-all: fees, imports, manual entries and charges no
+   *  registered card claims. Its id is the account's id; it has no name of
+   *  its own and cannot be renamed. */
   is_default: boolean
 }
 

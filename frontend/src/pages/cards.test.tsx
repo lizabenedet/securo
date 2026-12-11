@@ -51,7 +51,8 @@ const NAMED_CARD = {
 }
 
 const DEFAULT_CARD = {
-  id: 'card-2',
+  // The catch-all has no row of its own: its id is its account's.
+  id: 'acct-2',
   account_id: 'acct-2',
   account_name: 'Viacredi Cartão 1230',
   card_brand: null,
@@ -72,8 +73,8 @@ function summary(overrides: Record<string, unknown> = {}) {
     total: 28650.92,
     cards: [NAMED_CARD, DEFAULT_CARD],
     monthly: [
-      { period: '2026-07', totals: { 'card-1': 1500, 'card-2': 700 } },
-      { period: '2026-08', totals: { 'card-1': 2100, 'card-2': 300 } },
+      { period: '2026-07', totals: { 'card-1': 1500, 'acct-2': 700 } },
+      { period: '2026-08', totals: { 'card-1': 2100, 'acct-2': 300 } },
     ],
     categories: [
       { category_id: 'cat-1', name: 'Mercado', icon: null, color: '#10B981', total: 13224.86, share: 0.256 },
@@ -179,7 +180,7 @@ describe('CardsPage', () => {
           amount: 176.29,
           amount_primary: 176.29,
           account_id: 'acct-1',
-          card_id: 'card-1',
+          card_masked_number: '2925',
           type: 'debit',
           currency: 'BRL',
           source: 'sync',
@@ -193,8 +194,8 @@ describe('CardsPage', () => {
           amount: 9,
           amount_primary: 9,
           account_id: 'acct-2',
-          // Unattributed: the page has to resolve it to the account's own card.
-          card_id: null,
+          // No card number: the page has to resolve it to the account's catch-all.
+          card_masked_number: null,
           type: 'debit',
           currency: 'BRL',
           source: 'import',

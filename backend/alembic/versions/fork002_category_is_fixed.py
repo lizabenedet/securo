@@ -1,7 +1,7 @@
 """mark a category as a fixed expense
 
 Revision ID: fork002
-Revises: fork001
+Revises: 156
 Create Date: 2026-10-13
 
 "Fixed" means the expense comes every month, whatever its amount: an
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "fork002"
-down_revision: Union[str, None] = "fork001"
+down_revision: Union[str, None] = "156"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

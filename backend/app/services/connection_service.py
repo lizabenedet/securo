@@ -96,7 +96,6 @@ from app.services.rule_service import (
     rule_payee_ids,
 )
 from app.services.card_mirror_service import ignore_mirrored_card_charges
-from app.services.card_service import attribute_cards_for_account
 from app.services.transfer_detection_service import detect_transfer_pairs
 from app.services.fx_rate_service import (
     ACCOUNT_AMOUNT_FROM_BANK,
@@ -2705,11 +2704,6 @@ async def _run_first_import(
         # absorbed into this synthetic transaction.
         await _drop_finance_charges_with_twins(session, account)
         await sync_opening_balance_for_connected_account(session, account)
-
-        # Attach each charge to the card that made it. Runs once per account
-        # after its transactions are in, so it sees every row regardless of
-        # which branch above created it.
-        await attribute_cards_for_account(session, account)
 
     await _set_aside_card_mirrors(
         session,
@@ -5986,10 +5980,6 @@ async def _sync_connection(
             # SUM(all txs) keeps matching account.balance from the provider.
             await _drop_finance_charges_with_twins(session, account)
             await sync_opening_balance_for_connected_account(session, account)
-
-            # Same pass as the initial import: whatever landed this run gets
-            # attributed to its card before anyone reads the cards page.
-            await attribute_cards_for_account(session, account)
 
         # Every run, new rows or not: a purchase an earlier run could not
         # decide (its card or account skipped) is retried once both read.

@@ -12,7 +12,6 @@ from app.core.database import Base
 if TYPE_CHECKING:
     from app.models.account_reserved_balance import AccountReservedBalance
     from app.models.bank_connection import BankConnection
-    from app.models.card import Card
     from app.models.institution import Institution
     from app.models.transaction import Transaction
     from app.models.account_card import AccountCard
@@ -93,4 +92,3 @@ class Account(Base):
     reserved_balances: Mapped[list["AccountReservedBalance"]] = relationship(
         back_populates="account", cascade="all, delete-orphan", lazy="selectin"
     )
-    cards: Mapped[list["Card"]] = relationship(back_populates="account", cascade="all, delete-orphan")

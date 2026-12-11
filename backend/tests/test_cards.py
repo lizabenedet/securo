@@ -1,9 +1,10 @@
 """Cards — the several plastics that share one credit-card account.
 
-Covers the three things that can go wrong: a charge attributed to the wrong
-card (or to none), a summary that counts something the rest of the app does
-not call spend, and a name that cannot be given or is given to a card that
-should not have one.
+The cards are upstream's (`account_cards`, keyed by the final four the sync
+writes on `transactions.card_masked_number`); these tests cover what the
+fork's page adds on top: a charge read under the wrong card (or under none),
+a summary that counts something the rest of the app does not call spend, and
+a name that cannot be given or is given to a card that should not have one.
 """
 import uuid
 from datetime import date, timedelta
@@ -15,7 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.account import Account
-from app.models.card import Card
+from app.models.account_card import AccountCard
 from app.models.category import Category
 from app.models.transaction import Transaction
 from app.models.user import User
@@ -75,6 +76,23 @@ async def _charge(
     is_ignored: bool = False,
 ) -> Transaction:
     raw = {"creditCardMetadata": {"cardNumber": last4}} if last4 else None
+    if last4:
+        # What the sync does with a provider's card number: store the final
+        # four on the charge and register the card on its account.
+        exists = (
+            await session.execute(
+                select(AccountCard).where(
+                    AccountCard.account_id == account.id,
+                    AccountCard.masked_number == last4,
+                )
+            )
+        ).scalar_one_or_none()
+        if exists is None:
+            session.add(
+                AccountCard(
+                    workspace_id=workspace.id, account_id=account.id, masked_number=last4
+                )
+            )
     tx = Transaction(
         id=uuid.uuid4(),
         user_id=user.id,
@@ -90,6 +108,7 @@ async def _charge(
         source="sync",
         status="posted",
         raw_data=raw,
+        card_masked_number=last4,
         category_id=category_id,
         transfer_pair_id=transfer_pair_id,
         is_ignored=is_ignored,
@@ -101,62 +120,28 @@ async def _charge(
 
 
 @pytest.mark.asyncio
-async def test_attribution_splits_the_account_by_card(
+async def test_a_number_no_card_claims_reads_as_the_account(
     session: AsyncSession, test_user: User, test_workspace: Workspace
 ):
+    """A charge whose final four is on no registered card of its account (an
+    old row, a card registered elsewhere) lands on the catch-all — in the
+    summary and in the list filter alike — instead of falling through."""
+    await _register_sqlite_to_char(session)
     account = await _make_card_account(session, test_user, test_workspace)
     today = date.today()
-    first = await _charge(session, test_user, test_workspace, account, "100.00", today, last4="2925")
-    second = await _charge(session, test_user, test_workspace, account, "50.00", today, last4="4502")
-    same_card = await _charge(session, test_user, test_workspace, account, "20.00", today, last4="2925")
-    fee = await _charge(session, test_user, test_workspace, account, "3.85", today, description="IOF")
-
-    attributed = await card_service.attribute_cards_for_account(session, account)
+    await _charge(session, test_user, test_workspace, account, "100.00", today, last4="2925")
+    stray = await _charge(session, test_user, test_workspace, account, "8.00", today)
+    stray.card_masked_number = "9999"
     await session.commit()
 
-    assert attributed == 3
-    cards = (
-        await session.execute(select(Card).where(Card.account_id == account.id))
-    ).scalars().all()
-    assert sorted(c.last4 for c in cards if c.last4) == ["2925", "4502"]
-
-    await session.refresh(first)
-    await session.refresh(second)
-    await session.refresh(same_card)
-    await session.refresh(fee)
-    assert first.card_id == same_card.card_id
-    assert second.card_id != first.card_id
-    # A charge the provider never named stays unattributed on purpose: it is
-    # the account's, and the default card is where the page shows it.
-    assert fee.card_id is None
-
-
-@pytest.mark.asyncio
-async def test_attribution_runs_again_without_changing_anything(
-    session: AsyncSession, test_user: User, test_workspace: Workspace
-):
-    """The pass runs after every sync, so it has to be safe to repeat."""
-    account = await _make_card_account(session, test_user, test_workspace)
-    today = date.today()
-    tx = await _charge(session, test_user, test_workspace, account, "10.00", today, last4="2925")
-    fee = await _charge(session, test_user, test_workspace, account, "3.85", today, description="IOF")
-
-    assert await card_service.attribute_cards_for_account(session, account) == 1
-    await session.commit()
-    await session.refresh(tx)
-    first_pass = tx.card_id
-
-    assert await card_service.attribute_cards_for_account(session, account) == 0
-    await session.commit()
-    await session.refresh(tx)
-    await session.refresh(fee)
-    assert tx.card_id == first_pass
-    # And a second row was not minted for the same four digits.
-    cards = (
-        await session.execute(select(Card).where(Card.account_id == account.id))
-    ).scalars().all()
-    assert [c.last4 for c in cards if c.last4] == ["2925"]
-    assert fee.card_id is None
+    summary = await card_service.get_card_summary(
+        session, test_workspace.id, test_user.id, months=12
+    )
+    totals = {(card.last4 or "default"): card.total for card in summary.cards}
+    assert totals == {"2925": 100.0, "default": 8.0}
+    default = next(card for card in summary.cards if card.is_default)
+    # The catch-all has no row: its id is its account's.
+    assert default.id == account.id
 
 
 @pytest.mark.asyncio
@@ -200,8 +185,6 @@ async def test_summary_counts_spend_the_way_the_reports_do(
         last4="2925",
     )
 
-    await card_service.attribute_cards_for_account(session, account)
-    await session.commit()
 
     summary = await card_service.get_card_summary(
         session, test_workspace.id, test_user.id, months=12
@@ -273,8 +256,6 @@ async def test_categories_follow_the_selected_card(
         session, test_user, test_workspace, account, "60.00", today,
         last4="4502", category_id=fuel.id,
     )
-    await card_service.attribute_cards_for_account(session, account)
-    await session.commit()
 
     everything = await card_service.get_card_summary(
         session, test_workspace.id, test_user.id, months=12
@@ -296,8 +277,6 @@ async def test_naming_a_card_and_clearing_the_name(
     account = await _make_card_account(session, test_user, test_workspace)
     today = date.today()
     await _charge(session, test_user, test_workspace, account, "10.00", today, last4="2925")
-    await card_service.attribute_cards_for_account(session, account)
-    await session.commit()
 
     cards = await card_service.get_cards(session, test_workspace.id)
     # Exactly two shapes exist: the account's catch-all, and what a bank named.
@@ -313,6 +292,23 @@ async def test_naming_a_card_and_clearing_the_name(
         session, provider_card.id, test_workspace.id, CardUpdate(name="  ")
     )
     assert cleared.name is None
+
+    # The name is upstream's card label, the one the account page edits too.
+    await card_service.update_card(
+        session, provider_card.id, test_workspace.id, CardUpdate(name="Mine")
+    )
+    stored = await session.get(AccountCard, provider_card.id)
+    await session.refresh(stored)
+    assert stored.label == "Mine"
+
+    # The catch-all is named after its account and has nothing to rename.
+    default = next(card for card in cards if card.is_default)
+    assert (
+        await card_service.update_card(
+            session, default.id, test_workspace.id, CardUpdate(name="Nope")
+        )
+        is None
+    )
 
 
 @pytest.mark.asyncio
@@ -332,8 +328,6 @@ async def test_transaction_list_filters_by_card(
     await _charge(
         session, test_user, test_workspace, account, "7.00", today, description="Account fee",
     )
-    await card_service.attribute_cards_for_account(session, account)
-    await session.commit()
 
     listed = await client.get("/api/cards", headers=auth_headers)
     assert listed.status_code == 200
@@ -346,8 +340,8 @@ async def test_transaction_list_filters_by_card(
     )
     assert [item["description"] for item in response.json()["items"]] == ["Named card"]
 
-    # The default card owns what the account never attributed, which an
-    # equality on card_id would miss entirely.
+    # The catch-all owns what no card claims, which an equality on the card
+    # number would miss entirely.
     response = await client.get(
         "/api/transactions", headers=auth_headers, params={"card_id": default_card["id"]}
     )
@@ -377,11 +371,11 @@ async def test_cards_are_scoped_to_their_workspace(
     await session.commit()
 
     foreign_account = await _make_card_account(session, test_user, other, name="Elsewhere")
-    foreign_card = Card(
+    foreign_card = AccountCard(
         id=uuid.uuid4(),
         workspace_id=other.id,
         account_id=foreign_account.id,
-        is_default=True,
+        masked_number="2925",
     )
     session.add(foreign_card)
     await session.commit()

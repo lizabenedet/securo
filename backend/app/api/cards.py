@@ -10,25 +10,10 @@ from app.core.workspace_context import (
     current_workspace,
     current_writable_workspace,
 )
-from app.models.card import Card
 from app.schemas.card import CardRead, CardSummaryResponse, CardUpdate
 from app.services import card_service
 
 router = APIRouter(prefix="/api/cards", tags=["cards"])
-
-
-def _to_read(card: Card) -> CardRead:
-    return CardRead(
-        id=card.id,
-        account_id=card.account_id,
-        account_name=(card.account.display_name or card.account.name)
-        if card.account
-        else None,
-        card_brand=card.account.card_brand if card.account else None,
-        last4=card.last4,
-        name=card.name,
-        is_default=card.is_default,
-    )
 
 
 @router.get("", response_model=list[CardRead])
@@ -37,7 +22,7 @@ async def list_cards(
     session: AsyncSession = Depends(get_async_session),
 ):
     cards = await card_service.get_cards(session, ctx.workspace.id)
-    return [_to_read(card) for card in cards]
+    return [card.to_read() for card in cards]
 
 
 @router.get("/summary", response_model=CardSummaryResponse)
@@ -70,4 +55,4 @@ async def update_card(
     card = await card_service.update_card(session, card_id, ctx.workspace.id, data)
     if card is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Card not found")
-    return _to_read(card)
+    return card.to_read()
