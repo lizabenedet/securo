@@ -37,18 +37,20 @@ rebase, **não confie na ausência de conflito** — rode as duas suítes inteir
 
 ## Estado atual
 
-- No ar: **`v0.18.0-custom.1`** (rebase de 10/11/2026 sobre a v0.18.0;
-  a UI mostra `v0.18.0+custom.1`), em produção desde 10/11/2026. Produção e
-  local em `fork002`. Antes dela, `v0.16.3-custom.4` (15/10) com
-  os **cofrinhos** do Mercado Pago como aplicações sincronizadas
-  (`reserved:<identification>`); a custom.3 (13/10) trouxe a aba
-  **Fixo × Variável**, que desde a v0.18.0 lê transação dividida por parte.
-- A v0.18.0 conta nos relatórios o histórico de contas **encerradas** (as
-  Viacredi somam jan–ago/2026) — aceito por ela, é o do upstream.
-- Revisão do banco: a head é **`fork002`** (coluna `categories.is_fixed`),
-  encadeada sobre a **`fork001`** (cria `cards` e a coluna
-  `transactions.card_id`), que vem **depois** da head do upstream (`105` na
-  v0.18.0).
+- No ar: **`v0.25.0-custom.1`** (rebase de 10–11/12/2026 sobre a v0.25.0;
+  a UI mostra `v0.25.0+custom.1`), em produção desde 11/12/2026. Produção e
+  local em `fork003`. Antes dela, `v0.18.0-custom.1` (10/11).
+- Na v0.25.0 os cartões passaram a viver na tabela do upstream
+  (`account_cards` + `transactions.card_masked_number`); a página `/cards` do
+  fork lê dela, e o "pega-tudo" usa o id da própria conta. A tabela `cards` e a
+  coluna `transactions.card_id` ficaram no banco, sem uso. Os cofrinhos seguem
+  como aplicações do fork; o quadro de reservados do upstream está escondido.
+- Contas **encerradas** contam nos relatórios e, desde a v0.25.0 (#1579,
+  #1658 do upstream), também no histórico do patrimônio, nos meses em que
+  estavam abertas — aceito por ela, é o do upstream.
+- Revisão do banco: `fork002` (coluna `categories.is_fixed`) encadeada sobre a
+  head do upstream (`156` na v0.25.0), e `fork003` (nomes dos cartões do fork
+  copiados para `account_cards.label`) sobre ela. A `fork001` saiu da cadeia.
 - O módulo `cards` em `module_service.py` é travado por lista literal em três
   testes; um rebase que mexa nessa lista pede olhar os três.
 
@@ -56,17 +58,19 @@ rebase, **não confie na ausência de conflito** — rode as duas suítes inteir
 
 A migration de cartões nasceu `085`, virou `086` quando a v0.15.1 tomou a 085, e
 colidiu de novo quando a v0.16.0 trouxe 086–089. Desde 19/09/2026 ela é
-**`fork001`** — um id que o upstream nunca vai usar. A cada rebase, aponte o
-`down_revision` dela para a nova head do upstream (só a `fork001`: as
-seguintes, `fork002` em diante, encadeiam nela e não mudam); o
+**`fork001`** — um id que o upstream nunca vai usar. Na v0.25.0 ela saiu da
+cadeia (o upstream criou a própria tabela de cartões) e a primeira do fork
+passou a ser a `fork002`. A cada rebase, aponte o `down_revision` da
+**primeira** migration do fork para a nova head do upstream (as seguintes
+encadeiam nela e não mudam); o
 `backend/scripts/check_migration_chain.py` confirma que a cadeia ficou uma linha
-só. Migration nova do fork segue `fork002_...`, e assim por diante (o
+só. Migration nova do fork segue `fork004_...`, e assim por diante (o
 verificador exige que o nome do arquivo comece pelo id até o primeiro `_`).
 
 #### Reencadear exige `alembic stamp` em todo banco que já existe
 
 Mexer no `down_revision` **não basta** — e o deploy não avisa. O banco guarda só
-o marcador atual, a última do fork (hoje `fork002`), que na cadeia nova
+o marcador atual, a última do fork (hoje `fork003`), que na cadeia nova
 continua sendo a head: o
 `alembic upgrade head` da partida conclui que não há nada a fazer e **pula em
 silêncio** as migrations novas do upstream. O backend sobe, e só quebra quando
@@ -77,18 +81,23 @@ containers do app parados, devolva o marcador para a head **do upstream** que o
 banco de fato já rodou:
 
 ```bash
-$C run --rm --no-deps --entrypoint alembic backend current   # diz "fork002 (head)"
-$C run --rm --no-deps --entrypoint alembic backend stamp <head-anterior-do-upstream>
+$C run --rm --no-deps -T --entrypoint alembic backend current </dev/null   # diz "fork003 (head)"
+$C run --rm --no-deps -T --entrypoint alembic backend stamp <head-anterior-do-upstream> </dev/null
 ```
 
 O `upgrade head` então roda as novas e passa pelas do fork sem recriar nada —
-cada uma só cria o que falta (`fork001`, a tabela `cards`; `fork002`, a coluna
-`is_fixed`). **Migration nova do fork tem de seguir a mesma regra**, ou este
+cada uma só cria o que falta (`fork002`, a coluna `is_fixed`; `fork003` só
+preenche rótulo de cartão vazio). **Migration nova do fork tem de seguir a mesma regra**, ou este
 passo derruba o backend. Desde a v0.18.0 quem roda o `upgrade head` é o
 serviço one-shot **`migrate`**: confira `docker logs securo-migrate-1`, uma
-linha `Running upgrade` por migration, terminando em `-> fork002`. O backend
+linha `Running upgrade` por migration, terminando na última do fork. O backend
 só faz `alembic current --check-heads` e não sobe fora da head. Na v0.18.0 o
-stamp foi para `096`.
+stamp foi para `096`; na v0.25.0, para `105`.
+
+O `-T </dev/null` importa quando os comandos vão num script por
+`ssh ... "bash -s" < script`: sem ele o `compose run` engole o resto do script
+(que chega pela entrada padrão) e a sessão termina com o app parado e o
+stamp por fazer — aconteceu na v0.25.0.
 
 O `migrate` usa a imagem do *anchor* do `docker-compose.prod.yml`, a oficial;
 o nosso `docker-compose.custom.yml` o sobrescreve com a nossa imagem. Serviço
@@ -187,6 +196,10 @@ git fetch origin && git reset --hard origin/custom
 # na VPS o backend leva mais que o healthcheck tolera para ficar healthy na
 # primeira partida; o `up -d` desiste e deixa frontend e Caddy parados (o site
 # cai). Confira o `ps` e rode o `up -d` de novo — na v0.18.0 foi preciso.
+# Na v0.25.0 a primeira partida levou ~10 minutos (o servidor em swap só
+# para importar o app): espere o backend ficar healthy antes do segundo up -d.
+# Desde a v0.25.0 o compose já põe 127.0.0.1 na porta do backend: no .env,
+# BACKEND_PORT é só o número (8000); com "127.0.0.1:8000" o compose recusa.
 docker compose -f docker-compose.prod.yml -f docker-compose.custom.yml -f docker-compose.vps.yml pull
 docker compose -f docker-compose.prod.yml -f docker-compose.custom.yml -f docker-compose.vps.yml up -d
 ```
