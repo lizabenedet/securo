@@ -609,6 +609,12 @@ def _stays_counted(existing: Optional[Asset], connection_id: uuid.UUID) -> bool:
     return not (existing.is_archived and existing.connection_id == connection_id)
 
 
+#: External-id prefix of the fork's cofrinho holdings (Pluggy's
+#: `reservedBalances`, see `providers/pluggy.py`). A cofrinho sits *outside*
+#: the account's `balance`, so it is never the auto-invested part of it.
+_RESERVED_HOLDING_PREFIX = "reserved:"
+
+
 async def _counted_holdings(
     session: AsyncSession,
     connection: BankConnection,
@@ -626,9 +632,20 @@ async def _counted_holdings(
     connection's holdings sync owns, at its latest stored value. Its owner
     is read back from the per-account wallet the sync put it in; any other
     wallet means unattributed.
+
+    Cofrinhos (`reserved:` holdings) are left out: they are attributed to
+    the account that holds them but sit outside its balance, so counting
+    them here deducted their value from money that was never in it. In
+    October 2026 that put the Mercado Pago account at 0.00 where the bank
+    said 0.11, the whole of its auto-invested part.
     """
     if holdings is not None:
-        live = [h for h in holdings if not h.is_withdrawn]
+        live = [
+            h
+            for h in holdings
+            if not h.is_withdrawn
+            and not h.external_id.startswith(_RESERVED_HOLDING_PREFIX)
+        ]
         if not live:
             return []
         existing_by_external = {
@@ -666,6 +683,7 @@ async def _counted_holdings(
                 Asset.source == connection.provider,
                 Asset.connection_id == connection.id,
                 Asset.external_id.is_not(None),
+                Asset.external_id.not_like(f"{_RESERVED_HOLDING_PREFIX}%"),
                 Asset.is_archived.is_(False),
                 Asset.sell_date.is_(None),
             )

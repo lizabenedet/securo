@@ -119,6 +119,10 @@ def _routes(investments: list[dict], transactions: dict[str, object]):
         calls.append(request.url.path)
         if request.url.path == "/investments":
             return httpx.Response(200, json={"results": investments, "totalPages": 1})
+        if request.url.path == "/accounts":
+            # Fork: the holdings call also reads the accounts, for the
+            # cofrinhos (reserved balances) it syncs as holdings.
+            return httpx.Response(200, json={"results": []})
         investment_id = request.url.path.split("/")[2]
         answer = transactions.get(investment_id, [])
         if isinstance(answer, int):
@@ -333,6 +337,10 @@ async def test_an_unreadable_transactions_page_leaves_trades_unknown(body):
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/investments":
             return httpx.Response(200, json={"results": investments, "totalPages": 1})
+        if request.url.path == "/accounts":
+            # Fork: the holdings call also reads the accounts, for the
+            # cofrinhos (reserved balances) it syncs as holdings.
+            return httpx.Response(200, json={"results": []})
         return httpx.Response(200, json=body)
 
     def client_factory(*args, **kwargs):

@@ -7452,6 +7452,30 @@ async def test_sync_deducts_auto_invested_only_from_the_holding_account(
 
 
 @pytest.mark.asyncio
+async def test_sync_cofrinho_is_not_the_auto_invested_part(
+    session: AsyncSession, test_user, test_workspace
+):
+    """Fork: a cofrinho (a `reserved:` holding) is attributed to the account
+    that holds it but sits outside its balance. Treating it as the
+    auto-invested part zeroed the Mercado Pago account (0.11 → 0.00), on a
+    fresh payload and on the stored fallback alike."""
+    conn = await _make_connection(session, test_user.id, "Mercado Pago")
+    accounts = [_auto_invest_account("acc-mp", "0.11", "0.11")]
+
+    balances, _ = await _sync_accounts(
+        session, test_user, test_workspace, conn, accounts,
+        [_holding("reserved:cofrinho-1", "2900.22", account_external_id="acc-mp")],
+    )
+    assert balances == {"acc-mp": Decimal("0.11")}
+
+    balances, _ = await _sync_accounts(
+        session, test_user, test_workspace, conn, accounts,
+        RuntimeError("investments unavailable"),
+    )
+    assert balances == {"acc-mp": Decimal("0.11")}
+
+
+@pytest.mark.asyncio
 async def test_sync_attributes_stored_holding_when_fetch_fails(
     session: AsyncSession, test_user, test_workspace
 ):
