@@ -1193,7 +1193,12 @@ async def test_preset_month_window_keeps_projections(
 ):
     """Issue #1408: "This month" is sent as explicit dates, yet it is a
     preset, so it projects the same pending and recurring rows as the
-    month does inside the rolling 1Y preset."""
+    month does inside the rolling 1Y preset.
+
+    Fork: a pending row dated on or before today already happened
+    (`has_already_happened`), so the 480 of 7/11 and the 999 of 20/10 are
+    spending, not forecast. Only the 2.000 dated after today and the
+    recurring 35 are projected."""
     from app.services import report_service
 
     today = date(2026, 11, 8)
@@ -1228,8 +1233,9 @@ async def test_preset_month_window_keeps_projections(
     year, _ = await totals(months=12)
 
     assert month_totals['income'] == 100
+    assert month_totals['expenses'] == 480
     assert month_totals['projectedIncome'] == 2000
-    assert month_totals['projectedExpenses'] == 515
+    assert month_totals['projectedExpenses'] == 35
     november = next(point for point in year.trend if point.date == '2026-11')
     assert month.trend[-1].breakdowns == november.breakdowns
 
@@ -1239,7 +1245,8 @@ async def test_preset_month_window_keeps_projections(
         months=1, start_date=date(2026, 10, 1), end_date=date(2026, 10, 31),
         include_forecasts=True,
     )
-    assert october['projectedExpenses'] == 999
+    assert october['expenses'] == 999
+    assert october['projectedExpenses'] == 0
     assert october['projectedIncome'] == 0
 
     # Custom ranges stay actual-only.

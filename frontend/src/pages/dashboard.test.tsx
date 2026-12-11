@@ -36,8 +36,6 @@ const api = vi.hoisted(() => ({
   categoryGroups: { list: vi.fn(), listIncludingHidden: vi.fn() },
   accounts: { list: vi.fn() },
   assets: { list: vi.fn() },
-  // Fork: the transaction dialog names the card a charge was on.
-  cards: { list: vi.fn().mockResolvedValue([]) },
   currencies: { list: vi.fn() },
   mortgagePayments: { get: vi.fn() },
   goals: { summary: vi.fn() },
@@ -89,18 +87,6 @@ vi.mock('@/contexts/collection-filter-context', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/contexts/collection-filter-context')>(),
   useCollectionFilter: () => collectionFilter,
 }))
-
-// This fork's dashboard asks the workspace whether the assets module is on, to
-// lead with cash now (accounts plus same-day investments). This test is about
-// the card total, so answer no and the cash-now chips stay out of the way.
-vi.mock('@/contexts/workspace-context', async () => {
-  const { createContext } = await import('react')
-  return {
-    // The category and payee selects read the context directly.
-    WorkspaceContext: createContext(null),
-    useWorkspace: () => ({ canWrite: true, hasModule: () => false }),
-  }
-})
 
 function account(overrides: Partial<Account>): Account {
   return {
@@ -314,7 +300,9 @@ describe('Dashboard net worth breakdown', () => {
     )
 
     await screen.findByText(formatCurrency(500, 'USD', 'en-US'))
-    const heading = screen.getByText(t('dashboard.availableBalance'))
+    // Fork: the headline is "Cash now" (accounts plus same-day investments,
+    // none here), not upstream's "Available balance" — same figure.
+    const heading = screen.getByText(t('dashboard.cashNow'))
     expect(heading.nextElementSibling).toHaveTextContent(formatCurrency(300, 'USD', 'en-US'))
     const chip = screen.getByText('Checking').closest('a')!
     expect(chip).toHaveTextContent(formatCurrency(300, 'USD', 'en-US'))
@@ -365,7 +353,9 @@ describe('Dashboard net worth breakdown', () => {
     )
 
     await screen.findByText(formatCurrency(500, 'USD', 'en-US'))
-    const heading = screen.getByText(t('dashboard.availableBalance'))
+    // Fork: the headline is "Cash now" (accounts plus same-day investments,
+    // none here), not upstream's "Available balance" — same figure.
+    const heading = screen.getByText(t('dashboard.cashNow'))
     expect(heading.nextElementSibling).toHaveTextContent(formatCurrency(0, 'USD', 'en-US'))
     await user.hover(screen.getByRole('button', { name: 'i' }))
 
@@ -446,9 +436,10 @@ it('dates card rows by the bill due date the server reports (#1379)', async () =
   await screen.findAllByText('October charge')
   expect(screen.getAllByText(formatDateEnUs('2026-11-11')).length).toBeGreaterThan(0)
   expect(screen.queryByText(formatDateEnUs('2026-10-17'))).not.toBeInTheDocument()
-  await screen.findAllByText('November charge')
-  expect(screen.getAllByText(formatDateEnUs('2026-12-11')).length).toBeGreaterThan(0)
-  expect(screen.queryByText(formatDateEnUs('2026-11-17'))).not.toBeInTheDocument()
+  // Fork: projections stay out of the dashboard's lists (a forecast is not
+  // something that happened), so the recurring November charge upstream
+  // dates here is not listed at all.
+  expect(screen.queryByText('November charge')).not.toBeInTheDocument()
 })
 
 function formatDateEnUs(isoDate: string) {
@@ -477,7 +468,9 @@ describe('Dashboard available balance with reserves', () => {
     const chip = (await screen.findByText('Reserved account')).closest('a')!
     const currency = values.balance_primary == null ? values.currency : 'USD'
     expect(chip).toHaveTextContent(formatCurrency(values.expected, currency, 'en-US'))
-    const heading = screen.getByText(t('dashboard.availableBalance'))
+    // Fork: the headline is "Cash now" (accounts plus same-day investments,
+    // none here), not upstream's "Available balance" — same figure.
+    const heading = screen.getByText(t('dashboard.cashNow'))
     expect(heading.nextElementSibling).toHaveTextContent(formatCurrency(values.expected, 'USD', 'en-US'))
     await user.hover(screen.getByRole('button', { name: 'i' }))
     const tooltip = await screen.findByRole('tooltip')

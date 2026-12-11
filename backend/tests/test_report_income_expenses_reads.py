@@ -102,6 +102,10 @@ async def test_summary_totals_are_the_rollup_of_the_window_aggregate(
     one. A negative credit, a zero amount, an ignored row, a pending row and an
     opening balance all keep counting (or not) as they did, and the total is
     summed in Decimal so it matches what the database aggregate returned.
+
+    Fork: a pending row dated today or earlier is spending already
+    (`has_already_happened`), so the pending 55 counts here where upstream
+    leaves it to the forecast.
     """
     acct = await _make_account(session, test_user.id, "IE Rollup")
     salary = await _make_category(session, test_user.id, "Salary")
@@ -136,7 +140,7 @@ async def test_summary_totals_are_the_rollup_of_the_window_aggregate(
 
     expected: dict[str, list[float]] = {}
     for amount, txn_type, when, _cat, status, ignored, source in rows:
-        if status != "posted" or ignored or source == "opening_balance":
+        if ignored or source == "opening_balance":
             continue
         bucket = expected.setdefault(_label(when), [0.0, 0.0])
         bucket[0 if txn_type == "credit" else 1] += amount
@@ -145,10 +149,10 @@ async def test_summary_totals_are_the_rollup_of_the_window_aggregate(
     for label, (income, expenses) in expected.items():
         assert by_label[label]["income"] == pytest.approx(income), label
         assert by_label[label]["expenses"] == pytest.approx(abs(expenses)), label
-    # A pending or opening row never lands in the actual summary.
+    # An opening row never lands in the actual summary; the pending one does.
     summary = {b.key: b.value for b in report.summary.breakdowns}
     assert summary["income"] == pytest.approx(3000.0 - 120.0 + 2500.0)
-    assert summary["expenses"] == pytest.approx(400.0 + 700.0)
+    assert summary["expenses"] == pytest.approx(400.0 + 55.0 + 700.0)
 
 
 @pytest.mark.asyncio
@@ -212,6 +216,12 @@ async def test_a_mid_month_window_keeps_the_summary_start(
     drop the forecast rows before the day it was asked for. A projection on
     the first of last month belongs to the composition but not to a window
     that starts in the middle of that month.
+
+    Fork: a projection whose day has gone by is not a forecast any more
+    (what happened is in the actuals), and projections stay out of the
+    composition. Both occurrences here are in the past, so the summary
+    projects nothing and the composition has no Rent; this test keeps
+    checking that a past window cannot bring an elapsed projection back.
     """
     acct = await _make_account(session, test_user.id, "IE Mid Month")
     cat = await _make_category(session, test_user.id, "Rent")
@@ -229,14 +239,11 @@ async def test_a_mid_month_window_keeps_the_summary_start(
         start_date=start, end_date=date.today(), include_forecasts=True,
     )
 
-    # Two occurrences were read (last month and this one); only the one on or
-    # after the requested start counts in the summary.
     summary = {b.key: b.value for b in report.summary.breakdowns}
-    assert summary["projectedExpenses"] == pytest.approx(800.0)
+    expected = 800.0 if date.today().day == 1 else 0.0
+    assert summary["projectedExpenses"] == pytest.approx(expected)
     slices = {(item.key, item.group): item for item in report.composition}
-    rent = [item for item in slices.values() if item.label == "Rent"]
-    assert len(rent) == 1
-    assert rent[0].value == pytest.approx(1600.0)
+    assert [item for item in slices.values() if item.label == "Rent"] == []
 
 
 
@@ -305,9 +312,13 @@ async def test_a_weekly_rule_keeps_every_occurrence_of_a_long_window(
 
     window_end = (today.replace(day=1) + timedelta(days=32)).replace(day=1)
     occurrences = 0
+    future_occurrences = 0
     cursor = start
     while cursor < window_end:
         occurrences += 1
+        # Fork: only occurrences from today on are still a forecast.
+        if cursor >= today:
+            future_occurrences += 1
         cursor += timedelta(weeks=1)
     # The requested range holds more occurrences than the old cap, so the
     # head before this fix reported 201 of them and this test fails there.
@@ -318,10 +329,11 @@ async def test_a_weekly_rule_keeps_every_occurrence_of_a_long_window(
         start_date=start, end_date=today, include_forecasts=True,
     )
 
-    expected = 100.0 * occurrences
+    # Fork: the whole window is read past the old cap (upstream's point), but
+    # an elapsed occurrence is no forecast and projections stay out of the
+    # composition, so only the weeks still ahead are projected.
+    expected = 100.0 * future_occurrences
     summary = {b.key: b.value for b in report.summary.breakdowns}
     assert summary["projectedExpenses"] == pytest.approx(expected)
     slices = {(item.key, item.group): item for item in report.composition}
-    rent = [item for item in slices.values() if item.label == "Rent"]
-    assert len(rent) == 1
-    assert rent[0].value == pytest.approx(expected)
+    assert [item for item in slices.values() if item.label == "Rent"] == []

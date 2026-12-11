@@ -258,11 +258,16 @@ async def _add_unstamped_split(session, test_workspace, home) -> None:
 async def test_a_split_without_a_rate_takes_nothing_off_the_dashboard_card(
     session, test_workspace, home
 ):
-    """The card leaves a row with no stamp out of its sum, so its share can't
-    come off it: 10.000 JPY used to turn Bruno's expenses negative."""
+    """10.000 JPY used to turn Bruno's expenses negative.
+
+    Fork: a row with no stamp is not dropped from the card
+    (`line_primary_or_amount`, so a purchase never vanishes from "Saída do
+    mês"); it counts 1:1 with the share on top, the same 5.130 every other
+    surface reads in the next test, and the share still never goes negative.
+    """
     await _add_unstamped_split(session, test_workspace, home)
     summary = await get_summary(session, test_workspace.id, home["bruno"].id, home["month"])
-    assert float(summary.monthly_expenses_primary) == pytest.approx(130.0)
+    assert float(summary.monthly_expenses_primary) == pytest.approx(5130.0)
 
 
 @pytest.mark.asyncio

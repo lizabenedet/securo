@@ -85,8 +85,7 @@ async def test_transaction_calendar_combines_actual_projected_and_balances(
     await session.commit()
 
     calendar = await get_transaction_calendar(
-        session, test_workspace.id, test_user.id, month=date(2026, 7, 1)
-    )
+        session, test_workspace.id, test_user.id, month=date(2026, 7, 1), today=date(2026, 7, 1))
 
     assert calendar.month == "2026-07"
     assert calendar.currency == "BRL"
@@ -209,8 +208,7 @@ async def test_transaction_calendar_respects_account_filter(
         test_workspace.id,
         test_user.id,
         month=date(2026, 7, 1),
-        account_ids=[kept.id],
-    )
+        account_ids=[kept.id], today=date(2026, 7, 1))
 
     july_3 = next(day for day in calendar.days if day.date == date(2026, 7, 3))
     assert july_3.income == 100.0
@@ -239,8 +237,7 @@ async def test_transaction_calendar_keeps_pending_in_projected_activity(
     await session.commit()
 
     calendar = await get_transaction_calendar(
-        session, test_workspace.id, test_user.id, month=date(2026, 7, 1)
-    )
+        session, test_workspace.id, test_user.id, month=date(2026, 7, 1), today=date(2026, 7, 1))
     july_8 = next(day for day in calendar.days if day.date == date(2026, 7, 8))
     assert july_8.actual_count == 0
     assert july_8.projected_count == 1
@@ -293,8 +290,7 @@ async def test_transaction_calendar_single_foreign_account_uses_primary_currency
         test_workspace.id,
         test_user.id,
         month=date(2026, 7, 1),
-        account_ids=[account.id],
-    )
+        account_ids=[account.id], today=date(2026, 7, 1))
 
     assert calendar.currency == "BRL"
     july_1 = next(day for day in calendar.days if day.date == date(2026, 7, 1))
@@ -447,8 +443,7 @@ async def test_transaction_calendar_skips_closed_account_recurring_projections(
     await session.commit()
 
     calendar = await get_transaction_calendar(
-        session, test_workspace.id, test_user.id, month=date(2026, 7, 1)
-    )
+        session, test_workspace.id, test_user.id, month=date(2026, 7, 1), today=date(2026, 7, 1))
 
     july_10 = next(day for day in calendar.days if day.date == date(2026, 7, 10))
     assert july_10.projected_count == 0
@@ -493,8 +488,7 @@ async def test_transaction_calendar_splits_mixed_day_and_keeps_combined_totals(
     await session.commit()
 
     calendar = await get_transaction_calendar(
-        session, test_workspace.id, test_user.id, month=date(2026, 7, 1)
-    )
+        session, test_workspace.id, test_user.id, month=date(2026, 7, 1), today=date(2026, 7, 1))
 
     july_15 = next(day for day in calendar.days if day.date == date(2026, 7, 15))
     assert july_15.actual_income == 400.0
@@ -551,8 +545,7 @@ async def test_transaction_calendar_transfer_buckets_stay_out_of_activity(
     await session.commit()
 
     calendar = await get_transaction_calendar(
-        session, test_workspace.id, test_user.id, month=date(2026, 7, 1)
-    )
+        session, test_workspace.id, test_user.id, month=date(2026, 7, 1), today=date(2026, 7, 1))
 
     july_8 = next(day for day in calendar.days if day.date == date(2026, 7, 8))
     assert july_8.actual_income == 0.0
@@ -610,8 +603,7 @@ async def test_transaction_calendar_opening_balance_and_ignored_category(
     await session.commit()
 
     calendar = await get_transaction_calendar(
-        session, test_workspace.id, test_user.id, month=date(2026, 7, 1)
-    )
+        session, test_workspace.id, test_user.id, month=date(2026, 7, 1), today=date(2026, 7, 1))
 
     july_1 = next(day for day in calendar.days if day.date == date(2026, 7, 1))
     assert july_1.income == 0.0
@@ -677,8 +669,7 @@ async def test_transaction_calendar_ignored_projection_matches_posted_balance(
     await session.commit()
 
     calendar = await get_transaction_calendar(
-        session, test_workspace.id, test_user.id, month=date(2026, 7, 1)
-    )
+        session, test_workspace.id, test_user.id, month=date(2026, 7, 1), today=date(2026, 7, 1))
     by_date = {day.date: day for day in calendar.days}
 
     posted = by_date[date(2026, 7, 6)]
@@ -729,8 +720,7 @@ async def test_transaction_calendar_uses_effective_weekend_date_and_balance(
     await session.commit()
 
     calendar = await get_transaction_calendar(
-        session, test_workspace.id, test_user.id, month=date(2026, 7, 1)
-    )
+        session, test_workspace.id, test_user.id, month=date(2026, 7, 1), today=date(2026, 7, 1))
     july_31 = next(day for day in calendar.days if day.date == date(2026, 7, 31))
     august_1 = next(day for day in calendar.days if day.date == date(2026, 8, 1))
 
@@ -810,11 +800,9 @@ async def test_transaction_calendar_weekend_balance_matches_overlapping_views(
     await session.commit()
 
     august = await get_transaction_calendar(
-        session, test_workspace.id, test_user.id, month=date(2026, 8, 1)
-    )
+        session, test_workspace.id, test_user.id, month=date(2026, 8, 1), today=date(2026, 8, 1))
     september = await get_transaction_calendar(
-        session, test_workspace.id, test_user.id, month=date(2026, 9, 1)
-    )
+        session, test_workspace.id, test_user.id, month=date(2026, 9, 1), today=date(2026, 8, 1))
     august_by_date = {day.date: day for day in august.days}
     september_by_date = {day.date: day for day in september.days}
 
@@ -872,11 +860,9 @@ async def test_transaction_calendar_overlap_carries_virtual_occurrences(
     await session.commit()
 
     august = await get_transaction_calendar(
-        session, test_workspace.id, test_user.id, month=date(2026, 8, 1)
-    )
+        session, test_workspace.id, test_user.id, month=date(2026, 8, 1), today=date(2026, 8, 1))
     september = await get_transaction_calendar(
-        session, test_workspace.id, test_user.id, month=date(2026, 9, 1)
-    )
+        session, test_workspace.id, test_user.id, month=date(2026, 9, 1), today=date(2026, 8, 1))
     august_by_date = {day.date: day for day in august.days}
     september_by_date = {day.date: day for day in september.days}
 
@@ -952,8 +938,7 @@ async def test_transaction_calendar_does_not_carry_ignored_virtual_occurrences(
     await session.commit()
 
     calendar = await get_transaction_calendar(
-        session, test_workspace.id, test_user.id, month=date(2026, 9, 1)
-    )
+        session, test_workspace.id, test_user.id, month=date(2026, 9, 1), today=date(2026, 8, 1))
     by_date = {day.date: day for day in calendar.days}
 
     grid_start = by_date[date(2026, 8, 30)]
@@ -1015,8 +1000,7 @@ async def test_transaction_calendar_carries_more_than_occurrence_safety_limit(
     await session.commit()
 
     calendar = await get_transaction_calendar(
-        session, test_workspace.id, test_user.id, month=date(2026, 9, 1)
-    )
+        session, test_workspace.id, test_user.id, month=date(2026, 9, 1), today=date(2020, 1, 1))
     grid_start = next(day for day in calendar.days if day.date == date(2026, 8, 30))
 
     # 347 weekly occurrences precede the grid, exceeding the helper's 200-row
@@ -1081,11 +1065,9 @@ async def test_transaction_calendar_ignored_actual_is_consistent_across_months(
     await session.commit()
 
     august = await get_transaction_calendar(
-        session, test_workspace.id, test_user.id, month=date(2026, 8, 1)
-    )
+        session, test_workspace.id, test_user.id, month=date(2026, 8, 1), today=date(2026, 8, 1))
     september = await get_transaction_calendar(
-        session, test_workspace.id, test_user.id, month=date(2026, 9, 1)
-    )
+        session, test_workspace.id, test_user.id, month=date(2026, 9, 1), today=date(2026, 8, 1))
     august_by_date = {day.date: day for day in august.days}
     september_by_date = {day.date: day for day in september.days}
 
@@ -1357,8 +1339,11 @@ async def test_transaction_calendar_projected_split_with_all_lines_ignored_is_no
     ))
     await session.commit()
 
+    # Fork: today is pinned before the occurrence; an elapsed projection is
+    # listed but no longer counts (see the elapsed-projection tests below).
     calendar = await get_transaction_calendar(
-        session, test_workspace.id, test_user.id, month=date(2026, 7, 1)
+        session, test_workspace.id, test_user.id, month=date(2026, 7, 1),
+        today=date(2026, 7, 1),
     )
 
     july_10 = next(day for day in calendar.days if day.date == date(2026, 7, 10))

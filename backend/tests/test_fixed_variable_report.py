@@ -207,16 +207,9 @@ async def test_a_split_charge_puts_each_part_on_its_own_side(
         TransactionCategoryLinesInput,
     )
     from app.services.category_line_service import replace_lines
-    from tests.test_report_service_coverage import _py_to_char
 
-    # The income/expenses report this builds on uses Postgres `to_char`.
-    raw = await session.connection()
-    await raw.run_sync(
-        lambda sync_conn: sync_conn.connection.dbapi_connection.create_function(
-            "to_char", 2, _py_to_char
-        )
-    )
-
+    # `to_char` for SQLite is registered by tests/conftest.py on every
+    # connection.
     rent, transport, _ = test_categories
     rent.is_fixed = True
     account = Account(

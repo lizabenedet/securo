@@ -226,7 +226,7 @@ async def test_accrual_ignores_the_cycle_of_a_card_moved_to_another_workspace(
 
 @pytest.mark.asyncio
 async def test_accrual_daily_report_puts_a_projection_on_its_due_day(
-    session, test_user, test_workspace, card, test_categories
+    session, test_user, test_workspace, card, test_categories, monkeypatch
 ):
     # A yearly charge on November 17 is billed on December 11. A daily
     # December 1-12 report must show it on the 11th, not on the 1st.
@@ -252,6 +252,9 @@ async def test_accrual_daily_report_puts_a_projection_on_its_due_day(
     await _set_mode(session, "accrual")
     # The report buckets with Postgres' to_char, which the test engine already
     # emulates (conftest's `sqlite_to_char`) for daily, monthly and yearly.
+    # Fork: an elapsed projection is no forecast, so the clock is pinned
+    # before the due day instead of following the wall clock past it.
+    monkeypatch.setattr(report_service, "app_today", lambda: DECEMBER)
 
     report = await report_service.get_income_expenses_report(
         session, test_workspace.id, test_user.id, interval="daily", currency="BRL",
@@ -261,5 +264,6 @@ async def test_accrual_daily_report_puts_a_projection_on_its_due_day(
     points = {point.date: point for point in report.trend}
     assert points["2026-12-11"].breakdowns["projectedExpenses"] == pytest.approx(120.0)
     assert points["2026-12-01"].breakdowns["projectedExpenses"] == 0
-    assert [c.value for c in points["2026-12-11"].composition] == [pytest.approx(120.0)]
+    # Fork: projections stay out of the composition, which is history.
+    assert points["2026-12-11"].composition == []
     assert points["2026-12-01"].composition == []

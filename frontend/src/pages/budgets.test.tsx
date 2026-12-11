@@ -413,7 +413,8 @@ describe('Budget spending in the inline editor', () => {
       category_id: 'rent', account_ids: ['account-2'], ...monthRange('2026-09'),
     })))
     expect(api.dashboard.spendingByCategory).toHaveBeenLastCalledWith('2026-09-01', ['account-2'])
-    expect(api.dashboard.projectedTransactions).toHaveBeenLastCalledWith({ month: '2026-09-01' })
+    // Fork: the drill-down lists no projections, so it never asks for them.
+    expect(api.dashboard.projectedTransactions).not.toHaveBeenCalled()
   })
 
   it('honors the month selected in the URL for spending and the panel', async () => {
