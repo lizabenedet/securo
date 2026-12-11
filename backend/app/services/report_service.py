@@ -30,6 +30,7 @@ from app.services._query_filters import (
     line_amount_primary,
     line_category_id,
     line_primary_or_amount,
+    has_already_happened,
     reporting_date_col,
     resolve_viewer_category_map,
     user_pnl_parts,
@@ -67,6 +68,7 @@ from app.services import invoice_forecast_service
 from app.services.dashboard_service import (
     _account_balance_at,
     _account_balances_at,
+    _has_already_happened_row,
     _get_forecast_transactions,
     _get_open_accounts,
     _open_on,
@@ -782,7 +784,7 @@ async def get_income_expenses_report(
             # leaves out must not reach them or both read higher (#345).
             Transaction.type.in_(("credit", "debit")),
             Transaction.source != "opening_balance",
-            Transaction.status == "posted",
+            has_already_happened(real_today),
             counts_as_user_pnl(line_category_id()),
             *acct_filter,
         )
@@ -825,7 +827,7 @@ async def get_income_expenses_report(
         report_date >= start,
         report_date <= axis_end,
         Transaction.source != "opening_balance",
-        Transaction.status == "posted",
+        has_already_happened(real_today),
         counts_as_user_pnl(Transaction.category_id),
     )
     owner_filters = (Transaction.user_id == user_id, *split_filters)
@@ -924,7 +926,7 @@ async def get_income_expenses_report(
         # stored type adds to neither (#345).
         Transaction.type.in_(("credit", "debit")),
         Transaction.source != "opening_balance",
-        Transaction.status == "posted",
+        has_already_happened(real_today),
         counts_as_user_pnl(Transaction.category_id),
     )
     shared_by_period = {} if filtered else await viewer_shares_in_primary(
@@ -966,6 +968,10 @@ async def get_income_expenses_report(
             session, workspace_id, forecast_start, window_end, account_ids,
             accounting_mode=accounting_mode,
         ):
+            # A rule's guess about a day that has already gone by: that day
+            # holds what really happened, and this report's actuals count it.
+            if proj["date"] < real_today:
+                continue
             # Convert to primary currency
             converted, _ = await fx_convert(
                 session, Decimal(str(proj["amount"])), proj["currency"], primary_currency,
@@ -991,6 +997,12 @@ async def get_income_expenses_report(
         for tx in forecast_transactions:
             parts = user_pnl_parts(tx)
             if not parts:
+                continue
+            # A pending row dated today or earlier is money already spent, and
+            # the actuals query above counts it. Leaving it here too would
+            # bill the same purchase twice. A recurring placeholder is the
+            # exception: it is still a guess, so it stays in the forecast.
+            if _has_already_happened_row(tx, real_today):
                 continue
             stamped = await viewer.convert(
                 session, tx.user_id, tx.amount_primary, tx.date,
@@ -1187,7 +1199,7 @@ async def get_income_expenses_report(
             report_date >= start,
             report_date <= axis_end,
             Transaction.source != "opening_balance",
-            Transaction.status == "posted",
+            has_already_happened(real_today),
             Transaction.transfer_pair_id.is_(None),
             Transaction.is_ignored.is_(False),
             Transaction.exclude_from_pnl.is_(False),
